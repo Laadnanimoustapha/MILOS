@@ -58,6 +58,8 @@ class Task {
     this.inProgress = false,
     this.category = TaskCategory.regular,
     this.skillProgress = 0,
+    this.nudge = '',
+    this.finishNudge = '',
   });
 
   final int id;
@@ -84,6 +86,12 @@ class Task {
   final TaskCategory category;
   /// Progress percentage for learning tasks (0..100).
   final int skillProgress;
+
+  /// AI line for the start reminder. Empty means the built-in sentence.
+  final String nudge;
+
+  /// AI line for the "have you finished?" reminder.
+  final String finishNudge;
 
   int get effectiveSkillProgress {
     if (skillSteps.isNotEmpty) {
@@ -116,6 +124,8 @@ class Task {
     bool? inProgress,
     TaskCategory? category,
     int? skillProgress,
+    String? nudge,
+    String? finishNudge,
   }) => Task(
     id: id,
     title: title,
@@ -136,6 +146,8 @@ class Task {
     inProgress: inProgress ?? this.inProgress,
     category: category ?? this.category,
     skillProgress: skillProgress ?? this.skillProgress,
+    nudge: nudge ?? this.nudge,
+    finishNudge: finishNudge ?? this.finishNudge,
   );
 
   /// Calculates the next occurrence date for a repeating task.
@@ -193,6 +205,19 @@ class Task {
       inProgress: false,
       category: category,
       skillProgress: skillProgress,
+      nudge: nudge,
+      finishNudge: finishNudge,
+    );
+  }
+
+  /// Keeps a stored AI reminder if a later save did not have one yet.
+  Task keepingLinesFrom(Task? previous) {
+    if (previous == null || nudge.isNotEmpty || previous.nudge.isEmpty) {
+      return this;
+    }
+    return copyWith(
+      nudge: previous.nudge,
+      finishNudge: finishNudge.isNotEmpty ? finishNudge : previous.finishNudge,
     );
   }
 
@@ -216,6 +241,8 @@ class Task {
     if (inProgress) 'inProgress': inProgress,
     if (category != TaskCategory.regular) 'category': category.name,
     if (skillProgress > 0) 'skillProgress': skillProgress,
+    if (nudge.isNotEmpty) 'nudge': nudge,
+    if (finishNudge.isNotEmpty) 'finishNudge': finishNudge,
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -257,5 +284,7 @@ class Task {
       orElse: () => TaskCategory.regular,
     ),
     skillProgress: json['skillProgress'] as int? ?? 0,
+    nudge: json['nudge'] as String? ?? '',
+    finishNudge: json['finishNudge'] as String? ?? '',
   );
 }

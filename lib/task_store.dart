@@ -30,7 +30,12 @@ class TaskStore {
   }
 
   Future<void> save(List<Task> tasks) async {
-    final value = jsonEncode(tasks.map((task) => task.toJson()).toList());
+    final previous = await load();
+    final byId = {for (final task in previous) task.id: task};
+    final merged = [
+      for (final task in tasks) task.keepingLinesFrom(byId[task.id]),
+    ];
+    final value = jsonEncode(merged.map((task) => task.toJson()).toList());
     await _preferences.setString(_key, value);
     await _preferences.setString(_backupKey, value);
   }

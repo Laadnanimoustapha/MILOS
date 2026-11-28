@@ -374,19 +374,24 @@ class ReminderService {
   /// Builds the notification body and title for a given reminder index.
   /// When task.inProgress is true or it's the last check-in, asks if finished.
   /// For step tasks each reminder maps to a step until the last one.
+  /// Uses AI-generated nudge/finishNudge when available for personalized messages.
   ({String title, String body, bool isFinalCheck}) _notifContent(
     Task task,
     int index, {
     required bool isLast,
   }) {
+    // Final check-in: use AI finishNudge or default
     if (task.inProgress || isLast) {
       return (
         title: task.title,
-        body: 'Have you finished this task?',
+        body: task.finishNudge.isNotEmpty
+            ? task.finishNudge
+            : 'Have you finished this task?',
         isFinalCheck: true,
       );
     }
 
+    // Learning skill step
     if (task.category == TaskCategory.learning && task.skillSteps.isNotEmpty) {
       final pending = task.skillSteps.where((s) => !s.done).toList();
       final currentStep = pending.isNotEmpty ? pending.first : null;
@@ -399,9 +404,10 @@ class ReminderService {
       }
     }
 
+    // Regular task with AI nudge
     if (task.steps.isEmpty) {
       return (
-        title: 'Time for your task!',
+        title: task.nudge.isNotEmpty ? task.nudge : 'Time for your task!',
         body: task.title,
         isFinalCheck: false,
       );
@@ -418,7 +424,9 @@ class ReminderService {
     } else {
       return (
         title: task.title,
-        body: 'Have you finished this task?',
+        body: task.finishNudge.isNotEmpty
+            ? task.finishNudge
+            : 'Have you finished this task?',
         isFinalCheck: true,
       );
     }
@@ -492,12 +500,15 @@ class ReminderService {
 
   /// Schedules an immediate snooze notification (+15 min) outside the normal
   /// reminder window, using a separate ID so it doesn't disrupt the schedule.
+  /// Uses AI nudge for personalized snooze message.
   Future<void> _scheduleSnooze(Task task) async {
     final at = DateTime.now().add(_snoozeDuration);
     final tzAt = timezone.TZDateTime.from(at, timezone.local);
+    // Use AI nudge for snooze title, fallback to default
+    final snoozeTitle = task.nudge.isNotEmpty ? task.nudge : 'Still waiting on you…';
     await _plugin.zonedSchedule(
       id: _snoozeId(task.id),
-      title: 'Still waiting on you…',
+      title: snoozeTitle,
       body: task.title,
       scheduledDate: tzAt,
       notificationDetails: NotificationDetails(
