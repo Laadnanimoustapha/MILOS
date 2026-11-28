@@ -1,25 +1,21 @@
 enum TaskImportance { normal, necessary, superNecessary }
+
 enum TaskScheduleMode { range, fixed }
+
 enum TaskRepeat { none, daily, weekly, monthly, custom }
+
 enum TaskRepeatUnit { days, weeks, months }
+
 enum TaskCategory { regular, learning }
 
 class SkillStep {
-  const SkillStep({
-    required this.title,
-    required this.date,
-    this.done = false,
-  });
+  const SkillStep({required this.title, required this.date, this.done = false});
 
   final String title;
   final DateTime date;
   final bool done;
 
-  SkillStep copyWith({
-    String? title,
-    DateTime? date,
-    bool? done,
-  }) => SkillStep(
+  SkillStep copyWith({String? title, DateTime? date, bool? done}) => SkillStep(
     title: title ?? this.title,
     date: date ?? this.date,
     done: done ?? this.done,
@@ -74,16 +70,22 @@ class Task {
   final TaskRepeat repeat;
   final int customRepeatEvery;
   final TaskRepeatUnit customRepeatUnit;
+
   /// Optional ordered steps. When non-empty each notification shows one step.
   final List<String> steps;
+
   /// Indices of steps marked as completed.
   final List<int> completedSteps;
+
   /// Steps with dates specifically for Learning Skill tasks.
   final List<SkillStep> skillSteps;
+
   /// Whether the user has tapped "I started doing it" / in progress.
   final bool inProgress;
+
   /// Regular to-do vs. Long-term Skill learning.
   final TaskCategory category;
+
   /// Progress percentage for learning tasks (0..100).
   final int skillProgress;
 
@@ -101,13 +103,8 @@ class Task {
     return skillProgress;
   }
 
-  int get reminderIntervalMinutes => switch (importance) {
-    TaskImportance.normal => 60,
-    TaskImportance.necessary => 30,
-    TaskImportance.superNecessary => superReminderIntervalMinutes,
-  };
-
   Task copyWith({
+    String? title,
     bool? done,
     bool? failed,
     TaskImportance? importance,
@@ -128,7 +125,7 @@ class Task {
     String? finishNudge,
   }) => Task(
     id: id,
-    title: title,
+    title: title ?? this.title,
     remindAt: remindAt ?? this.remindAt,
     remindUntil: remindUntil ?? this.remindUntil,
     done: done ?? this.done,
@@ -163,7 +160,9 @@ class Task {
         ? customRepeatEvery.clamp(1, 365).toInt()
         : 1;
     if (unit == TaskRepeatUnit.days) return from.add(Duration(days: every));
-    if (unit == TaskRepeatUnit.weeks) return from.add(Duration(days: every * 7));
+    if (unit == TaskRepeatUnit.weeks) {
+      return from.add(Duration(days: every * 7));
+    }
     final monthIndex = from.year * 12 + from.month - 1 + every;
     final year = monthIndex ~/ 12;
     final month = monthIndex % 12 + 1;
@@ -274,7 +273,8 @@ class Task {
     steps: (json['steps'] as List<dynamic>?)?.cast<String>() ?? const [],
     completedSteps:
         (json['completedSteps'] as List<dynamic>?)?.cast<int>() ?? const [],
-    skillSteps: (json['skillSteps'] as List<dynamic>?)
+    skillSteps:
+        (json['skillSteps'] as List<dynamic>?)
             ?.map((e) => SkillStep.fromJson(e as Map<String, dynamic>))
             .toList() ??
         const [],

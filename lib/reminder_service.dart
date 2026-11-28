@@ -194,15 +194,17 @@ class ReminderService {
             defaultTargetPlatform != TargetPlatform.iOS)) {
       return false;
     }
-    final android = _plugin.resolvePlatformSpecificImplementation<
-      AndroidFlutterLocalNotificationsPlugin
-    >();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android != null) {
       return await android.requestNotificationsPermission() ?? false;
     }
-    final ios = _plugin.resolvePlatformSpecificImplementation<
-      IOSFlutterLocalNotificationsPlugin
-    >();
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
     if (ios != null) {
       return await ios.requestPermissions(alert: true, sound: true) ?? false;
     }
@@ -223,7 +225,15 @@ class ReminderService {
     }
     try {
       for (var index = 0; index < reminders.length; index++) {
-        await _scheduleOne(task, reminders[index], index, isLast: index == reminders.length - 1);
+        await _scheduleOne(
+          task,
+          reminders[index],
+          index,
+          isLast:
+              task.scheduleMode == TaskScheduleMode.range &&
+              reminders[index].hour == task.remindUntil.hour &&
+              reminders[index].minute == task.remindUntil.minute,
+        );
       }
     } catch (_) {
       await cancel(task);
@@ -248,15 +258,20 @@ class ReminderService {
               (task.repeat != TaskRepeat.none ||
                   task.remindUntil.isAfter(now) ||
                   (task.category == TaskCategory.learning &&
-                      task.skillSteps.any((s) =>
-                          !s.done &&
-                          s.date.isAfter(now.subtract(const Duration(days: 1)))))),
+                      task.skillSteps.any(
+                        (s) =>
+                            !s.done &&
+                            s.date.isAfter(
+                              now.subtract(const Duration(days: 1)),
+                            ),
+                      ))),
         )
         .toList();
-    bool belongsToTask(int id) => tasks.any(
-      (task) => id >= task.id * 100 && id < task.id * 100 + 60,
-    );
-    final managed = pending.where((request) => belongsToTask(request.id)).toList();
+    bool belongsToTask(int id) =>
+        tasks.any((task) => id >= task.id * 100 && id < task.id * 100 + 60);
+    final managed = pending
+        .where((request) => belongsToTask(request.id))
+        .toList();
     for (final request in managed) {
       await _plugin.cancel(id: request.id);
     }
@@ -272,6 +287,10 @@ class ReminderService {
       if (limit > 0) await schedule(active[index], limit: limit);
     }
   }
+
+  @visibleForTesting
+  List<DateTime> upcomingReminders(Task task, DateTime now, {int limit = 60}) =>
+      _upcomingReminders(task, now, limit);
 
   List<DateTime> _upcomingReminders(Task task, DateTime now, int limit) {
     final reminders = <DateTime>[];
@@ -299,11 +318,17 @@ class ReminderService {
             task.remindUntil.hour,
             task.remindUntil.minute,
           );
-          final interval = Duration(minutes: task.reminderIntervalMinutes);
-          var at = start;
-          while (!at.isAfter(end) && reminders.length < limit) {
-            if (at.isAfter(now)) reminders.add(at);
-            at = at.add(interval);
+          if (task.importance == TaskImportance.superNecessary) {
+            final interval = Duration(
+              minutes: task.superReminderIntervalMinutes,
+            );
+            var at = start;
+            while (!at.isAfter(end) && reminders.length < limit) {
+              if (at.isAfter(now)) reminders.add(at);
+              at = at.add(interval);
+            }
+          } else if (start.isAfter(now) && reminders.length < limit) {
+            reminders.add(start);
           }
           if (end.isAfter(now) &&
               !reminders.contains(end) &&
@@ -348,11 +373,15 @@ class ReminderService {
           break;
         }
 
-        final interval = Duration(minutes: task.reminderIntervalMinutes);
-        var at = start;
-        while (!at.isAfter(end) && reminders.length < limit) {
-          if (at.isAfter(now)) reminders.add(at);
-          at = at.add(interval);
+        if (task.importance == TaskImportance.superNecessary) {
+          final interval = Duration(minutes: task.superReminderIntervalMinutes);
+          var at = start;
+          while (!at.isAfter(end) && reminders.length < limit) {
+            if (at.isAfter(now)) reminders.add(at);
+            at = at.add(interval);
+          }
+        } else if (start.isAfter(now) && reminders.length < limit) {
+          reminders.add(start);
         }
         if (end.isAfter(now) &&
             !reminders.contains(end) &&
@@ -368,8 +397,6 @@ class ReminderService {
     }
     return reminders;
   }
-
-
 
   /// Builds the notification body and title for a given reminder index.
   /// When task.inProgress is true or it's the last check-in, asks if finished.
@@ -479,7 +506,9 @@ class ReminderService {
           'Task reminders',
           channelDescription: 'Reminders for your tasks',
           icon: 'milos_notification_small',
-          largeIcon: const DrawableResourceAndroidBitmap('milos_notification_logo'),
+          largeIcon: const DrawableResourceAndroidBitmap(
+            'milos_notification_logo',
+          ),
           importance: Importance.high,
           priority: Priority.high,
           enableVibration: true,
@@ -505,7 +534,9 @@ class ReminderService {
     final at = DateTime.now().add(_snoozeDuration);
     final tzAt = timezone.TZDateTime.from(at, timezone.local);
     // Use AI nudge for snooze title, fallback to default
-    final snoozeTitle = task.nudge.isNotEmpty ? task.nudge : 'Still waiting on you…';
+    final snoozeTitle = task.nudge.isNotEmpty
+        ? task.nudge
+        : 'Still waiting on you…';
     await _plugin.zonedSchedule(
       id: _snoozeId(task.id),
       title: snoozeTitle,
@@ -517,7 +548,9 @@ class ReminderService {
           'Task reminders',
           channelDescription: 'Reminders for your tasks',
           icon: 'milos_notification_small',
-          largeIcon: const DrawableResourceAndroidBitmap('milos_notification_logo'),
+          largeIcon: const DrawableResourceAndroidBitmap(
+            'milos_notification_logo',
+          ),
           importance: Importance.high,
           priority: Priority.high,
           enableVibration: true,

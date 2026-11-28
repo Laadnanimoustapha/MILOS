@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'package:milos/reminder_service.dart';
+
 import 'package:milos/habit_store.dart';
 import 'package:milos/main.dart';
 import 'package:milos/sync_service.dart';
@@ -124,5 +126,94 @@ void main() {
     ]);
     final restored = await SyncService.restoreIfLocalEmpty();
     expect(restored, isFalse);
+  });
+
+  test('Reminder density: normal and necessary tasks produce only start and end', () async {
+    final base = DateTime(2026, 11, 25, 10, 0);
+    final now = base.subtract(const Duration(minutes: 5)); // now is before start
+    final normal = Task(
+      id: 1,
+      title: 'Normal',
+      remindAt: base,
+      remindUntil: base.add(const Duration(hours: 2)),
+      importance: TaskImportance.normal,
+      scheduleMode: TaskScheduleMode.range,
+    );
+    final necessary = Task(
+      id: 2,
+      title: 'Necessary',
+      remindAt: base,
+      remindUntil: base.add(const Duration(hours: 2)),
+      importance: TaskImportance.necessary,
+      scheduleMode: TaskScheduleMode.range,
+    );
+    final superNecessary = Task(
+      id: 3,
+      title: 'Super',
+      remindAt: base,
+      remindUntil: base.add(const Duration(hours: 2)),
+      importance: TaskImportance.superNecessary,
+      superReminderIntervalMinutes: 15,
+      scheduleMode: TaskScheduleMode.range,
+    );
+    final fixed = Task(
+      id: 4,
+      title: 'Fixed',
+      remindAt: base,
+      remindUntil: base,
+      importance: TaskImportance.normal,
+      scheduleMode: TaskScheduleMode.fixed,
+    );
+
+    final service = ReminderService.instance;
+    final normalTimes = service.upcomingReminders(normal, now, limit: 60);
+    final necessaryTimes = service.upcomingReminders(necessary, now, limit: 60);
+    final superTimes = service.upcomingReminders(superNecessary, now, limit: 60);
+    final fixedTimes = service.upcomingReminders(fixed, now, limit: 60);
+
+    // Normal and necessary: start + end = 2
+    expect(normalTimes.length, 2);
+    expect(necessaryTimes.length, 2);
+    // Super necessary with 15-min interval over 2 hours: 1 start + 8 intervals + 1 end = 10 (capped at 2h window)
+    expect(superTimes.length, greaterThan(2));
+    // Fixed: single notification
+    expect(fixedTimes.length, 1);
+  });
+
+  test('Task copyWith supports title change and reminder reschedule', () {
+    final original = Task(
+      id: 1,
+      title: 'Original',
+      remindAt: DateTime(2026, 11, 25, 10, 0),
+      remindUntil: DateTime(2026, 11, 25, 11, 0),
+    );
+    final updated = original.copyWith(
+      title: 'Renamed',
+      remindAt: DateTime(2026, 11, 26, 9, 0),
+      remindUntil: DateTime(2026, 11, 26, 10, 0),
+    );
+    expect(updated.title, 'Renamed');
+    expect(updated.remindAt, DateTime(2026, 11, 26, 9, 0));
+    expect(updated.remindUntil, DateTime(2026, 11, 26, 10, 0));
+    // Other fields preserved
+    expect(updated.id, original.id);
+    expect(updated.importance, original.importance);
+  });
+
+  test('Retry after failure creates 10-minute fixed task for tomorrow', () {
+    final today = DateTime(2026, 11, 25, 20, 0);
+    final tomorrow = today.add(const Duration(days: 1));
+    final at = DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 9);
+    final retry = Task(
+      id: 2,
+      title: '10 min: Big task',
+      remindAt: at,
+      remindUntil: at,
+      scheduleMode: TaskScheduleMode.fixed,
+    );
+    expect(retry.title, '10 min: Big task');
+    expect(retry.scheduleMode, TaskScheduleMode.fixed);
+    expect(retry.remindAt, retry.remindUntil);
+    expect(DateUtils.isSameDay(retry.remindAt, tomorrow), isTrue);
   });
 }

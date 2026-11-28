@@ -8,8 +8,9 @@ const _muted = Color(0xFF82908D);
 const _paper = Color(0xFFF5F8F7);
 
 class AddSkillSheet extends StatefulWidget {
-  const AddSkillSheet({super.key, required this.arabic});
+  const AddSkillSheet({super.key, required this.arabic, this.onBack});
   final bool arabic;
+  final VoidCallback? onBack;
 
   @override
   State<AddSkillSheet> createState() => _AddSkillSheetState();
@@ -43,10 +44,12 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     final title = _stepTitleController.text.trim();
     if (title.isEmpty) return;
     setState(() {
-      _steps.add(SkillStep(
-        title: title,
-        date: DateTime(_stepDate.year, _stepDate.month, _stepDate.day),
-      ));
+      _steps.add(
+        SkillStep(
+          title: title,
+          date: DateTime(_stepDate.year, _stepDate.month, _stepDate.day),
+        ),
+      );
       _stepTitleController.clear();
       // Auto-advance default date for next step by 2 days
       _stepDate = _stepDate.add(const Duration(days: 2));
@@ -69,7 +72,9 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     final selected = await showTimePicker(
       context: context,
-      initialTime: start || _scheduleMode == TaskScheduleMode.fixed ? _from : _until,
+      initialTime: start || _scheduleMode == TaskScheduleMode.fixed
+          ? _from
+          : _until,
     );
     if (selected != null) {
       setState(() {
@@ -87,11 +92,21 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
   void _saveSkill() {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = _t('Please give your skill a name.', 'يرجى كتابة اسم للمهارة أولاً.'));
+      setState(
+        () => _error = _t(
+          'Please give your skill a name.',
+          'يرجى كتابة اسم للمهارة أولاً.',
+        ),
+      );
       return;
     }
     if (_steps.isEmpty) {
-      setState(() => _error = _t('Please add at least one step with a date.', 'يرجى إضافة خطوة واحدة على الأقل مع تاريخها.'));
+      setState(
+        () => _error = _t(
+          'Please add at least one step with a date.',
+          'يرجى إضافة خطوة واحدة على الأقل مع تاريخها.',
+        ),
+      );
       return;
     }
 
@@ -135,8 +150,18 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
       return MaterialLocalizations.of(context).formatMediumDate(date);
     }
     const months = [
-      'يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو',
-      'يوليو', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر',
+      'يناير',
+      'فبراير',
+      'مارس',
+      'أبريل',
+      'ماي',
+      'يونيو',
+      'يوليو',
+      'غشت',
+      'شتنبر',
+      'أكتوبر',
+      'نونبر',
+      'دجنبر',
     ];
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
@@ -146,7 +171,9 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     return FractionallySizedBox(
       heightFactor: 0.94,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -174,20 +201,36 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
+                          if (widget.onBack != null)
+                            IconButton(
+                              tooltip: _t('Task type', 'نوع المهمة'),
+                              onPressed: widget.onBack,
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                color: _muted,
+                              ),
+                            ),
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
                               color: const Color(0xFFE8F5F2),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(Icons.school_rounded, color: _teal, size: 22),
+                            child: const Icon(
+                              Icons.school_rounded,
+                              color: _teal,
+                              size: 22,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _t('Create Learning Skill', 'إنشاء مهارة جديدة'),
+                                _t(
+                                  'Create Learning Skill',
+                                  'إنشاء مهارة جديدة',
+                                ),
                                 style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
@@ -195,8 +238,14 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                 ),
                               ),
                               Text(
-                                _t('Break learning into dated milestone steps.', 'قسّم تعلم المهارة إلى خطوات وتواريخ محددة.'),
-                                style: const TextStyle(fontSize: 12, color: _muted),
+                                _t(
+                                  'Break learning into dated milestone steps.',
+                                  'قسّم تعلم المهارة إلى خطوات وتواريخ محددة.',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: _muted,
+                                ),
                               ),
                             ],
                           ),
@@ -219,10 +268,16 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           controller: _titleController,
                           textCapitalization: TextCapitalization.sentences,
                           decoration: InputDecoration(
-                            hintText: _t('e.g. Flutter Development, French, Guitar', 'مثال: تعلم فلاتر، اللغة الإنجليزية، العزف'),
+                            hintText: _t(
+                              'e.g. Flutter Development, French, Guitar',
+                              'مثال: تعلم فلاتر، اللغة الإنجليزية، العزف',
+                            ),
                             filled: true,
                             fillColor: _paper,
-                            prefixIcon: const Icon(Icons.menu_book_rounded, color: _teal),
+                            prefixIcon: const Icon(
+                              Icons.menu_book_rounded,
+                              color: _teal,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide.none,
@@ -232,7 +287,9 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         const SizedBox(height: 18),
 
                         // Priority / Importance
-                        _label(_t('PRIORITY & REMINDERS', 'الأولوية وتكرار التذكير')),
+                        _label(
+                          _t('PRIORITY & REMINDERS', 'الأولوية وتكرار التذكير'),
+                        ),
                         const SizedBox(height: 8),
                         Container(
                           width: double.infinity,
@@ -252,20 +309,34 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                     borderRadius: BorderRadius.circular(12),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(12),
-                                      onTap: () => setState(() => _importance = priority),
+                                      onTap: () => setState(
+                                        () => _importance = priority,
+                                      ),
                                       child: SizedBox(
                                         height: 44,
                                         child: Center(
                                           child: Text(
                                             switch (priority) {
-                                              TaskImportance.normal => _t('Normal', 'عادية'),
-                                              TaskImportance.necessary => _t('Important', 'مهمة'),
-                                              TaskImportance.superNecessary => _t('High Priority', 'عالية جداً'),
+                                              TaskImportance.normal => _t(
+                                                'Normal',
+                                                'عادية',
+                                              ),
+                                              TaskImportance.necessary => _t(
+                                                'Important',
+                                                'مهمة',
+                                              ),
+                                              TaskImportance.superNecessary =>
+                                                _t(
+                                                  'High Priority',
+                                                  'عالية جداً',
+                                                ),
                                             },
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w700,
-                                              color: _importance == priority ? _teal : _muted,
+                                              color: _importance == priority
+                                                  ? _teal
+                                                  : _muted,
                                             ),
                                           ),
                                         ),
@@ -286,16 +357,22 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                             Expanded(
                               child: _choicePill(
                                 title: _t('Time Range', 'فترة زمنية'),
-                                selected: _scheduleMode == TaskScheduleMode.range,
-                                onTap: () => setState(() => _scheduleMode = TaskScheduleMode.range),
+                                selected:
+                                    _scheduleMode == TaskScheduleMode.range,
+                                onTap: () => setState(
+                                  () => _scheduleMode = TaskScheduleMode.range,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: _choicePill(
                                 title: _t('Exact Time', 'وقت محدد'),
-                                selected: _scheduleMode == TaskScheduleMode.fixed,
-                                onTap: () => setState(() => _scheduleMode = TaskScheduleMode.fixed),
+                                selected:
+                                    _scheduleMode == TaskScheduleMode.fixed,
+                                onTap: () => setState(
+                                  () => _scheduleMode = TaskScheduleMode.fixed,
+                                ),
                               ),
                             ),
                           ],
@@ -335,10 +412,19 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _label(_t('SKILL MILESTONE STEPS', 'خطوات ومراحل المهارة')),
+                            _label(
+                              _t(
+                                'SKILL MILESTONE STEPS',
+                                'خطوات ومراحل المهارة',
+                              ),
+                            ),
                             Text(
                               '${_steps.length} ${_t("steps", "خطوات")}',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _teal),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: _teal,
+                              ),
                             ),
                           ],
                         ),
@@ -358,7 +444,10 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                               TextField(
                                 controller: _stepTitleController,
                                 decoration: InputDecoration(
-                                  hintText: _t('Step title (e.g. Build UI layout)', 'عنوان الخطوة (مثال: بناء الواجهة)'),
+                                  hintText: _t(
+                                    'Step title (e.g. Build UI layout)',
+                                    'عنوان الخطوة (مثال: بناء الواجهة)',
+                                  ),
                                   isDense: true,
                                   filled: true,
                                   fillColor: Colors.white,
@@ -377,19 +466,32 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                       borderRadius: BorderRadius.circular(10),
                                       onTap: _pickStepDate,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: Colors.white,
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.event_rounded, size: 16, color: _teal),
+                                            const Icon(
+                                              Icons.event_rounded,
+                                              size: 16,
+                                              color: _teal,
+                                            ),
                                             const SizedBox(width: 6),
                                             Expanded(
                                               child: Text(
                                                 _dateLabel(_stepDate),
-                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _ink,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -401,11 +503,19 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                   FilledButton.icon(
                                     style: FilledButton.styleFrom(
                                       backgroundColor: _teal,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
                                     ),
                                     onPressed: _addStep,
-                                    icon: const Icon(Icons.add_rounded, size: 16),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 16,
+                                    ),
                                     label: Text(_t('Add Step', 'إضافة')),
                                   ),
                                 ],
@@ -422,11 +532,16 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                             final step = entry.value;
                             return Container(
                               margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: const Color(0xFFE9EFED)),
+                                border: Border.all(
+                                  color: const Color(0xFFE9EFED),
+                                ),
                               ),
                               child: Row(
                                 children: [
@@ -435,28 +550,45 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                     backgroundColor: const Color(0xFFE8F5F2),
                                     child: Text(
                                       '${idx + 1}',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _teal),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: _teal,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           step.title,
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _ink,
+                                          ),
                                         ),
                                         Text(
                                           _dateLabel(step.date),
-                                          style: const TextStyle(fontSize: 11, color: _muted),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: _muted,
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 16, color: _muted),
-                                    onPressed: () => setState(() => _steps.removeAt(idx)),
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 16,
+                                      color: _muted,
+                                    ),
+                                    onPressed: () =>
+                                        setState(() => _steps.removeAt(idx)),
                                   ),
                                 ],
                               ),
@@ -467,7 +599,11 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           const SizedBox(height: 10),
                           Text(
                             _error!,
-                            style: const TextStyle(color: Color(0xFFC36E36), fontSize: 12, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              color: Color(0xFFC36E36),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ],
@@ -488,13 +624,18 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: _teal,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                       onPressed: _saveSkill,
                       icon: const Icon(Icons.check_rounded),
                       label: Text(
                         _t('Save Skill Track', 'حفظ مسار المهارة'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -517,7 +658,11 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     ),
   );
 
-  Widget _choicePill({required String title, required bool selected, required VoidCallback onTap}) => Material(
+  Widget _choicePill({
+    required String title,
+    required bool selected,
+    required VoidCallback onTap,
+  }) => Material(
     color: selected ? const Color(0xFFDDF2ED) : _paper,
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
@@ -538,7 +683,11 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     ),
   );
 
-  Widget _pickerTile({required String label, required String time, required VoidCallback onTap}) => InkWell(
+  Widget _pickerTile({
+    required String label,
+    required String time,
+    required VoidCallback onTap,
+  }) => InkWell(
     borderRadius: BorderRadius.circular(14),
     onTap: onTap,
     child: Container(
@@ -550,9 +699,23 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _muted)),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: _muted,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(time, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+          Text(
+            time,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
         ],
       ),
     ),

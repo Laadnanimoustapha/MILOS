@@ -39,6 +39,7 @@ String _stripMarkdown(String text) {
       .replaceAll(RegExp(r'(?<!\w)\*+(?!\w)'), '')
       .trim();
 }
+
 const _teal = Color(0xFF4CAF9E);
 const _ink = Color(0xFF253533);
 const _muted = Color(0xFF82908D);
@@ -91,9 +92,9 @@ class _AiChatPageState extends State<AiChatPage> {
 
     List<ChatSession> sessions = [];
     try {
-      sessions = await _store
-          .loadSessions()
-          .timeout(const Duration(seconds: 5));
+      sessions = await _store.loadSessions().timeout(
+        const Duration(seconds: 5),
+      );
       final validIds = _models.map((m) => m.id).toSet();
       for (final session in sessions) {
         if (!validIds.contains(session.model)) {
@@ -185,11 +186,13 @@ class _AiChatPageState extends State<AiChatPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_chatText(widget.arabic, 'Delete chat?', 'حذف المحادثة؟')),
-        content: Text(_chatText(
-          widget.arabic,
-          'Delete "${session.title}"?',
-          'هل تريد حذف "${session.title}"؟',
-        )),
+        content: Text(
+          _chatText(
+            widget.arabic,
+            'Delete "${session.title}"?',
+            'هل تريد حذف "${session.title}"؟',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -197,7 +200,10 @@ class _AiChatPageState extends State<AiChatPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_chatText(widget.arabic, 'Delete', 'حذف'), style: const TextStyle(color: Colors.red)),
+            child: Text(
+              _chatText(widget.arabic, 'Delete', 'حذف'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -271,22 +277,22 @@ class _AiChatPageState extends State<AiChatPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _teal))
           : _active != null
-              ? _ChatView(
-                  key: ValueKey(_active!.id),
-                  session: _active!,
-                  onMessageAdded: () => _onMessageAdded(_active!),
-                  addTasksCallback: widget.addTasksCallback,
-                  arabic: widget.arabic,
-                  initialPrompt: widget.initialPrompt,
-                  autoSend: widget.autoSend,
-                )
-              : _SessionList(
-                  sessions: _sessions,
-                  onSelect: (s) => setState(() => _active = s),
-                  onDelete: _deleteSession,
-                  onNew: _newChat,
-                  arabic: widget.arabic,
-                ),
+          ? _ChatView(
+              key: ValueKey(_active!.id),
+              session: _active!,
+              onMessageAdded: () => _onMessageAdded(_active!),
+              addTasksCallback: widget.addTasksCallback,
+              arabic: widget.arabic,
+              initialPrompt: widget.initialPrompt,
+              autoSend: widget.autoSend,
+            )
+          : _SessionList(
+              sessions: _sessions,
+              onSelect: (s) => setState(() => _active = s),
+              onDelete: _deleteSession,
+              onNew: _newChat,
+              arabic: widget.arabic,
+            ),
     );
   }
 }
@@ -316,15 +322,27 @@ class _SessionList extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.chat_bubble_outline_rounded, size: 52, color: _teal),
+            const Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 52,
+              color: _teal,
+            ),
             const SizedBox(height: 16),
             Text(
               _chatText(arabic, 'No chats yet', 'لا توجد محادثات بعد'),
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _ink),
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
-              _chatText(arabic, 'Milos is waiting. Start a conversation.', 'ميلوس في انتظارك. ابدأ محادثة.'),
+              _chatText(
+                arabic,
+                'Milos is waiting. Start a conversation.',
+                'ميلوس في انتظارك. ابدأ محادثة.',
+              ),
               style: TextStyle(fontSize: 13, color: _muted),
             ),
             const SizedBox(height: 24),
@@ -335,7 +353,9 @@ class _SessionList extends StatelessWidget {
               style: FilledButton.styleFrom(
                 backgroundColor: _teal,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ],
@@ -370,7 +390,11 @@ class _SessionList extends StatelessWidget {
                         color: const Color(0xFFE8F5F2),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.chat_bubble_rounded, color: _teal, size: 20),
+                      child: const Icon(
+                        Icons.chat_bubble_rounded,
+                        color: _teal,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -401,7 +425,11 @@ class _SessionList extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _muted),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: _muted,
+                      ),
                       onPressed: () => onDelete(session),
                       tooltip: _chatText(arabic, 'Delete', 'حذف'),
                     ),
@@ -503,7 +531,9 @@ class _ChatViewState extends State<_ChatView> {
     widget.onMessageAdded();
     _scrollToBottom();
 
-    final apiMessages = widget.session.messages.map((m) => m.toApiMap()).toList();
+    final apiMessages = widget.session.messages
+        .map((m) => m.toApiMap())
+        .toList();
 
     try {
       final reply = await _sendChat(apiMessages);
@@ -540,11 +570,13 @@ class _ChatViewState extends State<_ChatView> {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = _chatText(
-          widget.arabic,
-          'Unexpected error: $e',
-          'حدث خطأ غير متوقع: $e',
-        ));
+        setState(
+          () => _error = _chatText(
+            widget.arabic,
+            'Unexpected error: $e',
+            'حدث خطأ غير متوقع: $e',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -572,7 +604,10 @@ class _ChatViewState extends State<_ChatView> {
   /// bubble only shows clean human-readable text.
   String _stripSpecialBlocks(String reply) {
     return reply
-        .replaceAll(RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true), '')
+        .replaceAll(
+          RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true),
+          '',
+        )
         .replaceAll(RegExp(r'<<MEMORY>>.*?<<END_MEMORY>>', dotAll: true), '')
         .trim();
   }
@@ -601,7 +636,9 @@ class _ChatViewState extends State<_ChatView> {
       try {
         final category = TaskCategory.values.firstWhere(
           (v) => v.name == raw['category'],
-          orElse: () => (raw['skillSteps'] is List && (raw['skillSteps'] as List).isNotEmpty)
+          orElse: () =>
+              (raw['skillSteps'] is List &&
+                  (raw['skillSteps'] as List).isNotEmpty)
               ? TaskCategory.learning
               : TaskCategory.regular,
         );
@@ -610,16 +647,23 @@ class _ChatViewState extends State<_ChatView> {
         if (rawSkillSteps != null) {
           for (final s in rawSkillSteps) {
             if (s is Map<String, dynamic>) {
-              skillSteps.add(SkillStep(
-                title: s['title'] as String? ?? '',
-                date: DateTime.tryParse(s['date'] as String? ?? '') ?? DateTime.parse(raw['remindAt'] as String),
-                done: s['done'] as bool? ?? false,
-              ));
+              skillSteps.add(
+                SkillStep(
+                  title: s['title'] as String? ?? '',
+                  date:
+                      DateTime.tryParse(s['date'] as String? ?? '') ??
+                      DateTime.parse(raw['remindAt'] as String),
+                  done: s['done'] as bool? ?? false,
+                ),
+              );
             }
           }
         }
-        final steps = (raw['steps'] as List<dynamic>?)?.cast<String>() ??
-            (skillSteps.isNotEmpty ? skillSteps.map((s) => s.title).toList() : const []);
+        final steps =
+            (raw['steps'] as List<dynamic>?)?.cast<String>() ??
+            (skillSteps.isNotEmpty
+                ? skillSteps.map((s) => s.title).toList()
+                : const []);
 
         final task = Task(
           id: nextId++,
@@ -659,7 +703,15 @@ class _ChatViewState extends State<_ChatView> {
     if (tasks.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_chatText(widget.arabic, 'Could not parse any valid tasks.', 'تعذر قراءة المهام.'))),
+          SnackBar(
+            content: Text(
+              _chatText(
+                widget.arabic,
+                'Could not parse any valid tasks.',
+                'تعذر قراءة المهام.',
+              ),
+            ),
+          ),
         );
       }
       return;
@@ -676,7 +728,9 @@ class _ChatViewState extends State<_ChatView> {
     );
     widget.session.messages.add(confirmMsg);
 
-    final apiMessages = widget.session.messages.map((m) => m.toApiMap()).toList();
+    final apiMessages = widget.session.messages
+        .map((m) => m.toApiMap())
+        .toList();
 
     setState(() => _sending = true);
     try {
@@ -684,11 +738,13 @@ class _ChatViewState extends State<_ChatView> {
       _extractAndSaveMemories(reply);
       final cleanReply = _stripSpecialBlocks(reply);
       if (cleanReply.isNotEmpty) {
-        widget.session.messages.add(ChatMessage(
-          role: 'assistant',
-          content: cleanReply,
-          timestamp: DateTime.now(),
-        ));
+        widget.session.messages.add(
+          ChatMessage(
+            role: 'assistant',
+            content: cleanReply,
+            timestamp: DateTime.now(),
+          ),
+        );
         widget.onMessageAdded();
       }
     } catch (_) {
@@ -701,11 +757,13 @@ class _ChatViewState extends State<_ChatView> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_chatText(
-            widget.arabic,
-            '${tasks.length} task${tasks.length > 1 ? 's' : ''} added!',
-            'تمت إضافة ${tasks.length} مهمة!',
-          )),
+          content: Text(
+            _chatText(
+              widget.arabic,
+              '${tasks.length} task${tasks.length > 1 ? 's' : ''} added!',
+              'تمت إضافة ${tasks.length} مهمة!',
+            ),
+          ),
           backgroundColor: _teal,
         ),
       );
@@ -723,7 +781,9 @@ class _ChatViewState extends State<_ChatView> {
     );
     widget.session.messages.add(rejectMsg);
 
-    final apiMessages = widget.session.messages.map((m) => m.toApiMap()).toList();
+    final apiMessages = widget.session.messages
+        .map((m) => m.toApiMap())
+        .toList();
 
     setState(() => _sending = true);
     try {
@@ -731,11 +791,13 @@ class _ChatViewState extends State<_ChatView> {
       _extractAndSaveMemories(reply);
       final cleanReply = _stripSpecialBlocks(reply);
       if (cleanReply.isNotEmpty) {
-        widget.session.messages.add(ChatMessage(
-          role: 'assistant',
-          content: cleanReply,
-          timestamp: DateTime.now(),
-        ));
+        widget.session.messages.add(
+          ChatMessage(
+            role: 'assistant',
+            content: cleanReply,
+            timestamp: DateTime.now(),
+          ),
+        );
         widget.onMessageAdded();
       }
     } catch (_) {
@@ -760,11 +822,16 @@ class _ChatViewState extends State<_ChatView> {
   Widget build(BuildContext context) {
     // Strip JSON blocks; also hide messages that become empty after stripping
     // (handles old sessions saved before the JSON-stripping fix).
-    final stripRe = RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true);
+    final stripRe = RegExp(
+      r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>',
+      dotAll: true,
+    );
     final messages = widget.session.messages
-        .where((m) =>
-          !m.content.startsWith('[System]') &&
-          m.content.replaceAll(stripRe, '').trim().isNotEmpty)
+        .where(
+          (m) =>
+              !m.content.startsWith('[System]') &&
+              m.content.replaceAll(stripRe, '').trim().isNotEmpty,
+        )
         .toList();
 
     return Column(
@@ -772,14 +839,19 @@ class _ChatViewState extends State<_ChatView> {
         // Message list.
         Expanded(
           child: messages.isEmpty
-              ? _EmptyChat(arabic: widget.arabic, onSuggestionTap: (s) {
-                  _controller.text = s;
-                  _send();
-                })
+              ? _EmptyChat(
+                  arabic: widget.arabic,
+                  onSuggestionTap: (s) {
+                    _controller.text = s;
+                    _send();
+                  },
+                )
               : ListView.builder(
                   controller: _scroll,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   itemCount: messages.length + (_sending ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == messages.length) {
@@ -837,8 +909,9 @@ class _MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.role == 'user';
     return Row(
-      mainAxisAlignment:
-          isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisAlignment: isUser
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (!isUser) ...[
@@ -873,7 +946,15 @@ class _MessageBubble extends StatelessWidget {
               ),
               child: Text(
                 _stripMarkdown(
-                  message.content.replaceAll(RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true), '').trim(),
+                  message.content
+                      .replaceAll(
+                        RegExp(
+                          r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>',
+                          dotAll: true,
+                        ),
+                        '',
+                      )
+                      .trim(),
                 ),
                 style: TextStyle(
                   fontSize: 14,
@@ -942,7 +1023,8 @@ class _TypingIndicatorState extends State<_TypingIndicator>
             builder: (context, _) => Row(
               children: List.generate(3, (i) {
                 final phase = ((_ctrl.value * 3) - i).clamp(0.0, 1.0);
-                final opacity = (phase < 0.5 ? phase * 2 : (1 - phase) * 2).clamp(0.3, 1.0);
+                final opacity = (phase < 0.5 ? phase * 2 : (1 - phase) * 2)
+                    .clamp(0.3, 1.0);
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Opacity(
@@ -1064,8 +1146,8 @@ class _TaskPreviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = task['title'] as String? ??
-        _chatText(arabic, 'Untitled', 'بدون عنوان');
+    final title =
+        task['title'] as String? ?? _chatText(arabic, 'Untitled', 'بدون عنوان');
     final remindAt = task['remindAt'] as String? ?? '';
     DateTime? dt;
     try {
@@ -1113,7 +1195,9 @@ class _TaskPreviewRow extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: _muted),
             ),
           const SizedBox(width: 6),
-          if (task['category'] == 'learning' || (task['skillSteps'] is List && (task['skillSteps'] as List).isNotEmpty))
+          if (task['category'] == 'learning' ||
+              (task['skillSteps'] is List &&
+                  (task['skillSteps'] as List).isNotEmpty))
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: Text(
@@ -1126,11 +1210,15 @@ class _TaskPreviewRow extends StatelessWidget {
               ),
             ),
           Text(
-            _chatText(arabic, importanceLabels[importance]!, switch (importance) {
-              TaskImportance.normal => 'عادية',
-              TaskImportance.necessary => 'مهمة',
-              TaskImportance.superNecessary => 'مهمة جداً',
-            }),
+            _chatText(
+              arabic,
+              importanceLabels[importance]!,
+              switch (importance) {
+                TaskImportance.normal => 'عادية',
+                TaskImportance.necessary => 'مهمة',
+                TaskImportance.superNecessary => 'مهمة جداً',
+              },
+            ),
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w800,
@@ -1189,11 +1277,17 @@ class _InputBar extends StatelessWidget {
                 textCapitalization: TextCapitalization.sentences,
                 style: const TextStyle(fontSize: 14, color: _ink),
                 decoration: InputDecoration(
-                  hintText: _chatText(arabic, 'Tell me what you want to do…', 'أخبرني ما الذي تريد إنجازه…'),
+                  hintText: _chatText(
+                    arabic,
+                    'Tell me what you want to do…',
+                    'أخبرني ما الذي تريد إنجازه…',
+                  ),
                   hintStyle: TextStyle(fontSize: 14, color: _muted),
                   border: InputBorder.none,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                 ),
                 onSubmitted: (_) => onSend(),
               ),
@@ -1247,6 +1341,8 @@ class _EmptyChat extends StatelessWidget {
     'Remind me to submit the report on Friday afternoon',
   ];
   static const _arabicSuggestions = [
+    'ذكّرني بالاتصال بالطبيب صباح الغد',
+    'ساعدني على تقسيم تقريري إلى خطوات صغيرة اليوم',
   ];
 
   @override
@@ -1288,11 +1384,15 @@ class _EmptyChat extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           alignment: WrapAlignment.center,
-          children: (arabic ? _arabicSuggestions : _suggestions).map((s) => _SuggestionChip(
-            text: s,
-            arabic: arabic,
-            onTap: () => onSuggestionTap(s),
-          )).toList(),
+          children: (arabic ? _arabicSuggestions : _suggestions)
+              .map(
+                (s) => _SuggestionChip(
+                  text: s,
+                  arabic: arabic,
+                  onTap: () => onSuggestionTap(s),
+                ),
+              )
+              .toList(),
         ),
       ],
     ),
@@ -1300,7 +1400,11 @@ class _EmptyChat extends StatelessWidget {
 }
 
 class _SuggestionChip extends StatelessWidget {
-  const _SuggestionChip({required this.text, required this.arabic, required this.onTap});
+  const _SuggestionChip({
+    required this.text,
+    required this.arabic,
+    required this.onTap,
+  });
   final String text;
   final bool arabic;
   final VoidCallback onTap;
@@ -1362,28 +1466,32 @@ class _ModelSelector extends StatelessWidget {
           ? _buildModelIcon(current)
           : const Icon(Icons.tune_rounded, size: 20, color: _muted),
       onSelected: onChanged,
-      itemBuilder: (_) => models.map((m) => PopupMenuItem(
-        value: m.id,
-        child: Row(
-          children: [
-            Icon(
-              Icons.radio_button_checked,
-              size: 14,
-              color: selected == m.id ? _teal : Colors.transparent,
-            ),
-            const SizedBox(width: 8),
-            _buildModelIcon(m),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                m.name,
-                style: const TextStyle(fontSize: 13),
-                overflow: TextOverflow.ellipsis,
+      itemBuilder: (_) => models
+          .map(
+            (m) => PopupMenuItem(
+              value: m.id,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.radio_button_checked,
+                    size: 14,
+                    color: selected == m.id ? _teal : Colors.transparent,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildModelIcon(m),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      m.name,
+                      style: const TextStyle(fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      )).toList(),
+          )
+          .toList(),
     );
   }
 }
