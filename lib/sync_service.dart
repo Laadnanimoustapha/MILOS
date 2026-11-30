@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,9 +22,21 @@ class SyncService {
   static const _kNotes = 'milos.habits.notes';
   static const _kChatSessions = 'milos.chat.sessions.v1';
 
+  static Timer? _debounce;
+
   /// Sends current local tasks (including archive) and progress to the server.
   /// Silent on network failures so offline usage is never blocked.
-  static Future<void> syncNow() async {
+  ///
+  /// Calls are debounced (10s trailing): bursts of task/habit mutations only
+  /// trigger one upload after the last change, saving battery and traffic.
+  static void syncNow() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 10), () {
+      unawaited(_uploadNow());
+    });
+  }
+
+  static Future<void> _uploadNow() async {
     try {
       final session = await AuthStore.loadSession();
       if (session.token == null) return;

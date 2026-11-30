@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +47,10 @@ class TaskStore {
         .map((item) => Task.fromJson(item as Map<String, dynamic>))
         .toList();
   }
+
+  /// Returns the next free task id for a list (0-safe when the list is empty).
+  static int nextId(List<Task> tasks) =>
+      tasks.isEmpty ? 1 : tasks.map((t) => t.id).reduce(max) + 1;
 
   static int countFailed(List<Task> tasks) =>
       tasks.where((t) => t.failed).length;

@@ -100,9 +100,7 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (_) => AddSkillSheet(arabic: _arabic),
     );
     if (skill == null) return;
-    final nextId = _tasks.isEmpty
-        ? 1
-        : _tasks.map((t) => t.id).reduce((a, b) => a > b ? a : b) + 1;
+    final nextId = TaskStore.nextId(_tasks);
     final toAdd = Task(
       id: nextId,
       title: skill.title,
@@ -118,7 +116,7 @@ class _DashboardPageState extends State<DashboardPage> {
     );
     _tasks.add(toAdd);
     await _taskStore.save(_tasks);
-    unawaited(SyncService.syncNow());
+    SyncService.syncNow();
     await _loadData();
     try {
       await ReminderService.instance.refresh(_tasks);

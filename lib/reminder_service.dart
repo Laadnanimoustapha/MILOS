@@ -85,9 +85,7 @@ Future<void> _markTaskDone(int taskId, {int? activeNotificationId}) async {
 
       // If the task repeats, spawn the next occurrence for tomorrow / next month etc.
       if (task.repeat != TaskRepeat.none) {
-        final nextId = tasks.isEmpty
-            ? 1
-            : tasks.map((t) => t.id).reduce((a, b) => a > b ? a : b) + 1;
+        final nextId = TaskStore.nextId(tasks);
         tasks.add(task.nextRecurrence(nextId));
       }
 

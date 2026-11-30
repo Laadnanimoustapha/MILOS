@@ -243,7 +243,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     for (final prayer in HabitStore.prayerNames) {
       if ((_prayerCounts[prayer] ?? 0) == 0) {
         await HabitStore.incrementPrayer(prayer);
-        unawaited(SyncService.syncNow());
+        SyncService.syncNow();
         await _loadDailyData();
         return;
       }
@@ -254,7 +254,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     for (final habit in _habits) {
       if (!habit.isDoneToday()) {
         await HabitStore.toggleHabitDone(habit.id);
-        unawaited(SyncService.syncNow());
+        SyncService.syncNow();
         await _loadDailyData();
         return;
       }
@@ -326,7 +326,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           ..clear()
           ..addAll(fresh);
       });
-      unawaited(SyncService.syncNow());
+      SyncService.syncNow();
     } catch (_) {}
     await _loadDailyData();
     await _maybeReviewOverdue();
@@ -351,9 +351,13 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   Future<void> _checkForUpdateOnce() async {
-    final info = await UpdateService.checkOncePerDay();
-    if (info != null && mounted) {
-      setState(() => _pendingUpdate = info);
+    try {
+      final info = await UpdateService.checkOncePerDay();
+      if (info != null && mounted) {
+        setState(() => _pendingUpdate = info);
+      }
+    } catch (_) {
+      // Update availability is never worth crashing the startup flow over.
     }
   }
 
@@ -370,14 +374,14 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           _weekDots = dots;
         });
       }
-      unawaited(SyncService.syncNow());
+      SyncService.syncNow();
     }
   }
 
   Future<void> _saveTasks() async {
     try {
       await _store.save(_tasks);
-      unawaited(SyncService.syncNow());
+      SyncService.syncNow();
     } catch (_) {}
   }
 
@@ -587,9 +591,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   Future<void> _addAiTasks(List<Task> drafts) async {
-    int nextId = _tasks.isEmpty
-        ? 1
-        : _tasks.map((t) => t.id).reduce((a, b) => a > b ? a : b) + 1;
+    int nextId = TaskStore.nextId(_tasks);
     final toAdd = drafts
         .map(
           (d) => Task(
@@ -670,9 +672,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       _tasks[taskIndex] = updated;
       // If the task was just marked done and has repeat configured, spawn the next occurrence
       if (isDone && task.repeat != TaskRepeat.none) {
-        final nextId = _tasks.isEmpty
-            ? 1
-            : _tasks.map((t) => t.id).reduce((a, b) => a > b ? a : b) + 1;
+        final nextId = TaskStore.nextId(_tasks);
         _tasks.add(task.nextRecurrence(nextId));
       }
     });
@@ -762,11 +762,13 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       value.minute,
     );
 
+    final idx = _tasks.indexOf(task);
+    if (idx == -1) return;
     final updated = task.copyWith(
       remindAt: tomorrowAt(task.remindAt),
       remindUntil: tomorrowAt(task.remindUntil),
     );
-    setState(() => _tasks[_tasks.indexOf(task)] = updated);
+    setState(() => _tasks[idx] = updated);
     await _saveTasks();
     try {
       await ReminderService.instance.refresh(_tasks);

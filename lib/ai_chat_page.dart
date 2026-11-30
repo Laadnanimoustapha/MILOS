@@ -627,9 +627,7 @@ class _ChatViewState extends State<_ChatView> {
     if (_pendingTasks == null) return;
     final taskStore = TaskStore();
     final existing = await taskStore.load();
-    int nextId = existing.isEmpty
-        ? 1
-        : existing.map((t) => t.id).reduce((a, b) => a > b ? a : b) + 1;
+    int nextId = TaskStore.nextId(existing);
 
     final tasks = <Task>[];
     for (final raw in _pendingTasks!) {
