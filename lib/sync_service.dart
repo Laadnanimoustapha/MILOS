@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_service.dart';
+import 'dev_log.dart';
 import 'memory_store.dart';
 import 'reminder_service.dart';
 import 'task.dart';
@@ -21,6 +22,7 @@ class SyncService {
   static const _kCustomHabits = 'milos.habits.custom';
   static const _kNotes = 'milos.habits.notes';
   static const _kChatSessions = 'milos.chat.sessions.v1';
+  static const _kUpdatedAt = 'milos.sync.updated_at';
 
   static Timer? _debounce;
 
@@ -67,7 +69,11 @@ class SyncService {
         }
       }
 
+      final updatedAt = DateTime.now().toUtc().toIso8601String();
+      await prefs.setString(_kUpdatedAt, updatedAt);
+
       final payload = <String, dynamic>{
+        'updatedAt': updatedAt,
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'progress': {
           'streakCount': prefs.getInt(_kStreakCount) ?? 0,
@@ -82,8 +88,9 @@ class SyncService {
       };
 
       await ApiClient.syncBackup(payload);
-    } catch (_) {
+    } catch (e) {
       // Offline / transient failures are ignored; local storage stays authoritative.
+      debugLog('Backup sync skipped: $e');
     }
   }
 
@@ -99,6 +106,14 @@ class SyncService {
       if (localTasks.isNotEmpty) return false;
 
       final backup = await ApiClient.restoreBackup();
+      // Remember the server's updatedAt so later syncs carry a comparable stamp.
+      final serverUpdatedAt = backup['updatedAt'];
+      if (serverUpdatedAt is String && serverUpdatedAt.isNotEmpty) {
+        await (await SharedPreferences.getInstance()).setString(
+          _kUpdatedAt,
+          serverUpdatedAt,
+        );
+      }
       final rawTasks = (backup['tasks'] as List<dynamic>?) ?? const [];
       final progress = backup['progress'] as Map<String, dynamic>? ?? const {};
 
@@ -107,7 +122,9 @@ class SyncService {
         if (item is Map<String, dynamic>) {
           try {
             restoredTasks.add(Task.fromJson(item));
-          } catch (_) {}
+          } catch (e) {
+            debugLog('Skipping malformed backup task: $e');
+          }
         }
       }
 
@@ -152,7 +169,8 @@ class SyncService {
       }
 
       return restoredTasks.isNotEmpty || progress.isNotEmpty;
-    } catch (_) {
+    } catch (e) {
+      debugLog('Backup restore skipped: $e');
       return false;
     }
   }
@@ -174,6 +192,7 @@ class SyncService {
       _kCustomHabits,
       _kNotes,
       _kChatSessions,
+      _kUpdatedAt,
       ...prefs.getKeys().where((k) => k.startsWith(_kPrayersPrefix)),
     ];
     for (final k in keysToRemove) {

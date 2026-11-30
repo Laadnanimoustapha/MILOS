@@ -7,6 +7,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as timezone_data;
 import 'package:timezone/timezone.dart' as timezone;
 
+import 'dev_log.dart';
 import 'task.dart';
 
 import 'task_store.dart';
@@ -114,7 +115,9 @@ Future<void> _startTask(int taskId, {int? activeNotificationId}) async {
       await ReminderService.instance._plugin.cancel(id: activeNotificationId);
     }
     await ReminderService.instance.refresh(tasks);
-  } catch (_) {}
+  } catch (e) {
+    debugLog('Notification action handling failed: $e');
+  }
 }
 
 Future<void> _snoozeTask(int taskId, {int? activeNotificationId}) async {

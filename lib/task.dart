@@ -147,6 +147,28 @@ class Task {
     finishNudge: finishNudge ?? this.finishNudge,
   );
 
+  /// Creates a stored task from an unsaved draft, assigning [id].
+  /// Used by every capture path (manual sheet, AI chat, dashboard).
+  factory Task.fromDraft(Task draft, int id) => Task(
+    id: id,
+    title: draft.title,
+    remindAt: draft.remindAt,
+    remindUntil: draft.remindUntil,
+    importance: draft.importance,
+    superReminderIntervalMinutes: draft.superReminderIntervalMinutes,
+    scheduleMode: draft.scheduleMode,
+    repeat: draft.repeat,
+    customRepeatEvery: draft.customRepeatEvery,
+    customRepeatUnit: draft.customRepeatUnit,
+    steps: draft.steps,
+    completedSteps: draft.completedSteps,
+    skillSteps: draft.skillSteps,
+    category: draft.category,
+    skillProgress: draft.skillProgress,
+    nudge: draft.nudge,
+    finishNudge: draft.finishNudge,
+  );
+
   /// Calculates the next occurrence date for a repeating task.
   DateTime nextOccurrence(DateTime from) {
     final unit = switch (repeat) {
