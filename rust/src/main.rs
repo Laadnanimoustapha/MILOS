@@ -42,6 +42,8 @@ struct AppState {
     gemini_index: Arc<AtomicUsize>,
     openrouter_keys: Vec<String>,
     openrouter_index: Arc<AtomicUsize>,
+    github_keys: Vec<String>,
+    github_index: Arc<AtomicUsize>,
     http: reqwest::Client,
 }
 
@@ -82,6 +84,15 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
             env_name: "OPENROUTER_API_KEYS",
             keys: &state.openrouter_keys,
             index: &state.openrouter_index,
+            stream: false,
+        },
+        "github" => ProviderSpec {
+            id: "github",
+            chat_url: "https://models.github.ai/inference/chat/completions",
+            models_url: "https://models.github.ai/inference/models",
+            env_name: "GITHUB_AI_API_KEYS",
+            keys: &state.github_keys,
+            index: &state.github_index,
             stream: false,
         },
         _ => ProviderSpec {
@@ -298,6 +309,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nvidia_keys = parse_keys_env("NVIDIA_API_KEYS", "NVIDIA_API_KEY");
     let gemini_keys = parse_keys_env("GEMINI_API_KEYS", "GEMINI_API_KEY");
     let openrouter_keys = parse_keys_env("OPENROUTER_API_KEYS", "OPENROUTER_API_KEY");
+    let github_keys = parse_keys_env("GITHUB_AI_API_KEYS", "GITHUB_AI_API_KEY");
 
     let db = if mongo_uri.is_empty() {
         None
@@ -337,6 +349,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gemini_index: Arc::new(AtomicUsize::new(0)),
         openrouter_keys,
         openrouter_index: Arc::new(AtomicUsize::new(0)),
+        github_keys,
+        github_index: Arc::new(AtomicUsize::new(0)),
         http: reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(12))
             .timeout(std::time::Duration::from_secs(55))
@@ -359,6 +373,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/nvidia-models", get(admin_nvidia_models))
         .route("/api/admin/gemini-models", get(admin_gemini_models))
         .route("/api/admin/openrouter-models", get(admin_openrouter_models))
+        .route("/api/admin/github-models", get(admin_github_models))
         .route("/api/admin/provider-models/:provider", get(admin_provider_models))
         .route("/api/admin/test-model", post(admin_test_model))
         .route("/api/backup/sync", post(sync_backup))
@@ -805,6 +820,11 @@ async fn fetch_provider_models(
     let mut parsed: Value = serde_json::from_str(&text)
         .map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e.to_string()))?;
 
+    // GitHub Models returns a bare JSON array; other providers wrap models in {"data": [...]}.
+    if parsed.is_array() {
+        parsed = json!({ "data": parsed });
+    }
+
     // Google's OpenAI-compatible /models endpoint prefixes IDs with "models/" and has no pricing field.
     // Keep only free-tier chat models (Flash & Gemma) and exclude Pro/embedding/media models.
     if spec.id == "gemini" {
@@ -870,6 +890,13 @@ async fn admin_openrouter_models(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     fetch_provider_models(&state, &headers, "openrouter").await
+}
+
+async fn admin_github_models(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    fetch_provider_models(&state, &headers, "github").await
 }
 
 async fn admin_provider_models(
