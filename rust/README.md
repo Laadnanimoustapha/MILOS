@@ -11,7 +11,8 @@ See `.env.example`.
 - `PORT` — HTTP port (default: `8080`)
 - `JWT_SECRET` — Secret used to sign 30-day JWT tokens
 - `GROQ_API_KEYS` — Comma-separated Groq API keys used for `/api/ai/chat`
-- `NVIDIA_API_KEYS` / `GEMINI_API_KEYS` / `OPENROUTER_API_KEYS` / `GITHUB_AI_API_KEYS` — Comma-separated keys for the other AI providers (singular `*_API_KEY` also accepted as fallback). `GITHUB_AI_API_KEYS` holds GitHub Models tokens (`github_pat_...`) from https://github.com/settings/tokens
+- `NVIDIA_API_KEYS` / `GEMINI_API_KEYS` / `OPENROUTER_API_KEYS` — Comma-separated keys for the other AI providers (singular `*_API_KEY` also accepted as fallback)
+- GitHub Models was retired on July 30, 2026. GitHub PATs do not provide a working model inference API; MILOS returns HTTP 410 for old GitHub Models configurations.
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — Optional initial user seeded on startup into `users` collection (since the app has no signup screen)
 
 ## Endpoints
@@ -22,8 +23,9 @@ See `.env.example`.
 - `POST /api/backup/sync` — Upserts `{ tasks, progress }` in MongoDB `user_backups`
 - `GET /api/backup/restore` — Returns `{ tasks, progress }` from MongoDB `user_backups`
 - `DELETE /api/backup/clear` — Deletes user's backup from MongoDB `user_backups`
-- `POST /api/ai/chat` — `{ model, messages }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, openrouter, or github)
-- `GET /api/admin/provider-models/:provider` — Admin-only live model catalog for any provider (also `/api/admin/github-models` etc.)
+- `POST /api/ai/chat` — `{ model, messages }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, or openrouter)
+- `GET /api/admin/provider-models/:provider` — Admin-only live catalog for supported providers; `github` returns HTTP 410 (retired)
+- `GET /api/admin/github-models` — Legacy route; returns HTTP 410
 
 ## Run
 

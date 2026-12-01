@@ -42,8 +42,6 @@ struct AppState {
     gemini_index: Arc<AtomicUsize>,
     openrouter_keys: Vec<String>,
     openrouter_index: Arc<AtomicUsize>,
-    github_keys: Vec<String>,
-    github_index: Arc<AtomicUsize>,
     http: reqwest::Client,
 }
 
@@ -84,15 +82,6 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
             env_name: "OPENROUTER_API_KEYS",
             keys: &state.openrouter_keys,
             index: &state.openrouter_index,
-            stream: false,
-        },
-        "github" => ProviderSpec {
-            id: "github",
-            chat_url: "https://models.github.ai/inference/chat/completions",
-            models_url: "https://models.github.ai/inference/models",
-            env_name: "GITHUB_AI_API_KEYS",
-            keys: &state.github_keys,
-            index: &state.github_index,
             stream: false,
         },
         _ => ProviderSpec {
@@ -245,6 +234,13 @@ fn require_admin(state: &AppState, headers: &axum::http::HeaderMap) -> Result<()
 #[derive(Debug)]
 struct ApiError(StatusCode, String);
 
+fn github_models_retired() -> ApiError {
+    ApiError(
+        StatusCode::GONE,
+        "GitHub Models was retired on July 30, 2026. This token and endpoint can no longer be used for model inference.".into(),
+    )
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         (self.0, Json(json!({ "error": self.1 }))).into_response()
@@ -309,8 +305,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nvidia_keys = parse_keys_env("NVIDIA_API_KEYS", "NVIDIA_API_KEY");
     let gemini_keys = parse_keys_env("GEMINI_API_KEYS", "GEMINI_API_KEY");
     let openrouter_keys = parse_keys_env("OPENROUTER_API_KEYS", "OPENROUTER_API_KEY");
-    let github_keys = parse_keys_env("GITHUB_AI_API_KEYS", "GITHUB_AI_API_KEY");
-
     let db = if mongo_uri.is_empty() {
         None
     } else {
@@ -349,8 +343,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gemini_index: Arc::new(AtomicUsize::new(0)),
         openrouter_keys,
         openrouter_index: Arc::new(AtomicUsize::new(0)),
-        github_keys,
-        github_index: Arc::new(AtomicUsize::new(0)),
         http: reqwest::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(12))
             .timeout(std::time::Duration::from_secs(55))
@@ -787,6 +779,9 @@ async fn fetch_provider_models(
     provider: &str,
 ) -> Result<Json<Value>, ApiError> {
     require_admin(state, headers)?;
+    if provider.trim().eq_ignore_ascii_case("github") {
+        return Err(github_models_retired());
+    }
     let spec = provider_spec(state, provider);
     let key = spec.keys.first().ok_or_else(|| {
         ApiError(
@@ -819,11 +814,6 @@ async fn fetch_provider_models(
 
     let mut parsed: Value = serde_json::from_str(&text)
         .map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e.to_string()))?;
-
-    // GitHub Models returns a bare JSON array; other providers wrap models in {"data": [...]}.
-    if parsed.is_array() {
-        parsed = json!({ "data": parsed });
-    }
 
     // Google's OpenAI-compatible /models endpoint prefixes IDs with "models/" and has no pricing field.
     // Keep only free-tier chat models (Flash & Gemma) and exclude Pro/embedding/media models.
@@ -1065,7 +1055,7 @@ async fn ai_chat(
     auth: AuthUser,
     Json(payload): Json<AiChatRequest>,
 ) -> Result<Json<Value>, ApiError> {
-    // Enforce admin-configured model availability and resolve provider ("groq" or "nvidia").
+    // Enforce admin-configured model availability and resolve its provider.
     let cfg = load_ai_config(&state).await;
     let matched_model = cfg.models.iter().find(|m| m.id == payload.model);
     if !cfg.models.is_empty() && !matched_model.is_some_and(|m| m.enabled) {
@@ -1078,6 +1068,9 @@ async fn ai_chat(
     let provider = matched_model
         .map(|m| m.provider.as_str())
         .unwrap_or("groq");
+    if provider.eq_ignore_ascii_case("github") {
+        return Err(github_models_retired());
+    }
     let spec = provider_spec(&state, provider);
 
     if spec.keys.is_empty() {
@@ -1335,6 +1328,9 @@ async fn admin_test_model(
     Json(payload): Json<TestModelRequest>,
 ) -> Result<Json<Value>, ApiError> {
     require_admin(&state, &headers)?;
+    if payload.provider.eq_ignore_ascii_case("github") {
+        return Err(github_models_retired());
+    }
     let spec = provider_spec(&state, &payload.provider);
     let key = spec.keys.first().ok_or_else(|| {
         ApiError(
