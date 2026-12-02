@@ -27,11 +27,15 @@ class StreamEvent {
     final type = json['type'] as String? ?? 'unknown';
     return StreamEvent(
       type: type,
-      content: json['content'] as String?,
+      content: switch (type) {
+        'phase' => json['phase'] as String?,
+        'error' => json['message'] as String?,
+        _ => json['content'] as String?,
+      },
       modelId: json['model_id'] as String?,
-      promptTokens: json['usage']?['prompt_tokens'] as int?,
-      completionTokens: json['usage']?['completion_tokens'] as int?,
-      totalTokens: json['usage']?['total_tokens'] as int?,
+      promptTokens: (json['usage'] as Map<String, dynamic>?)?['prompt_tokens'] as int?,
+      completionTokens: (json['usage'] as Map<String, dynamic>?)?['completion_tokens'] as int?,
+      totalTokens: (json['usage'] as Map<String, dynamic>?)?['total_tokens'] as int?,
     );
   }
 }
@@ -230,32 +234,7 @@ class ApiClient {
 
           try {
             final json = jsonDecode(data) as Map<String, dynamic>;
-            final type = json['type'] as String? ?? 'unknown';
-            final content = json['content'] as String?;
-            final modelId = json['model_id'] as String?;
-            final usage = json['usage'] as Map<String, dynamic>?;
-
-            if (type == 'phase') {
-              yield StreamEvent(
-                type: 'phase',
-                modelId: modelId,
-                content: content,
-              );
-            } else if (type == 'delta') {
-              yield StreamEvent(
-                type: 'delta',
-                content: content,
-              );
-            } else if (type == 'done') {
-              yield StreamEvent(
-                type: 'done',
-                promptTokens: usage?['prompt_tokens'] as int?,
-                completionTokens: usage?['completion_tokens'] as int?,
-                totalTokens: usage?['total_tokens'] as int?,
-              );
-            } else if (type == 'error') {
-              yield StreamEvent(type: 'error', content: content);
-            }
+            yield StreamEvent.fromJson(json);
           } catch (e) {
             yield StreamEvent(type: 'error', content: 'Failed to parse SSE event: $e');
           }

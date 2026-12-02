@@ -16,7 +16,10 @@ use axum::{
     async_trait,
     extract::{FromRequestParts, Path, Query, State},
     http::{header, request::Parts, StatusCode},
-    response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
+    response::{
+        sse::{Event, Sse},
+        IntoResponse, Response,
+    },
     routing::{delete, get, post, put},
     Json, Router,
 };
@@ -180,8 +183,6 @@ struct AiModelEntry {
     enabled: bool,
     #[serde(default)]
     icon: String,
-    #[serde(default)]
-    is_thinking_model: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -192,6 +193,7 @@ struct AiConfigDoc {
     default_model: String,
     models: Vec<AiModelEntry>,
     updated_at: Option<BsonDateTime>,
+    #[serde(default)]
     thinking_model_id: Option<String>,
 }
 
@@ -213,21 +215,13 @@ fn default_ai_config() -> AiConfigDoc {
         version: "v1-default".into(),
         default_model: "openai/gpt-oss-20b".into(),
         models: vec![
-            AiModelEntry { id: "openai/gpt-oss-20b".into(), name: "GPT-OSS 20B (fast)".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
-            AiModelEntry { id: "openai/gpt-oss-120b".into(), name: "GPT-OSS 120B".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
-            AiModelEntry { id: "qwen/qwen3.8-27b".into(), name: "Qwen 3.8 27B".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
-            AiModelEntry { id: "allam-2-7b".into(), name: "ALLaM 2 7B (Arabic)".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
-        ],
-        updated_at: None,
-        thinking_model_id: None,
-    }
-}
             AiModelEntry { id: "openai/gpt-oss-20b".into(), name: "GPT-OSS 20B (fast)".into(), provider: "groq".into(), enabled: true, icon: String::new() },
             AiModelEntry { id: "openai/gpt-oss-120b".into(), name: "GPT-OSS 120B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
             AiModelEntry { id: "qwen/qwen3.8-27b".into(), name: "Qwen 3.8 27B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
             AiModelEntry { id: "allam-2-7b".into(), name: "ALLaM 2 7B (Arabic)".into(), provider: "groq".into(), enabled: true, icon: String::new() },
         ],
         updated_at: None,
+        thinking_model_id: None,
     }
 }
 
@@ -732,6 +726,7 @@ async fn admin_get_models(
 struct SaveModelsRequest {
     default_model: String,
     models: Vec<AiModelEntry>,
+    #[serde(default)]
     thinking_model_id: Option<String>,
 }
 
@@ -747,6 +742,18 @@ async fn admin_save_models(
         return Err(ApiError(StatusCode::BAD_REQUEST, "At least one model is required".into()));
     }
 
+    let thinking_model_id = payload
+        .thinking_model_id
+        .filter(|model_id| !model_id.trim().is_empty());
+    if thinking_model_id.as_ref().is_some_and(|model_id| {
+        !payload.models.iter().any(|model| model.id == *model_id && model.enabled)
+    }) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Thinking model must be enabled in the model list".into(),
+        ));
+    }
+
     let version = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -759,7 +766,7 @@ async fn admin_save_models(
         default_model: payload.default_model,
         models: payload.models,
         updated_at: Some(BsonDateTime::now()),
-            thinking_model_id: payload.thinking_model_id,
+            thinking_model_id,
     };
 
     let coll: Collection<AiConfigDoc> = db.collection("ai_config");
@@ -1447,7 +1454,7 @@ struct AiChatStreamRequest {
 
 /// SSE event format for streaming chat responses
 #[derive(Debug, Serialize)]
-#[serde(tag = "type", content = "data")]
+#[serde(tag = "type")]
 enum StreamEvent {
     #[serde(rename = "phase")]
     Phase { phase: String, model_id: Option<String> },
@@ -1498,9 +1505,20 @@ async fn ai_chat_stream(
     }
 
     // Check for thinking model
-    let thinking_model = cfg.thinking_model_id.as_ref().and_then(|tid| {
-        cfg.models.iter().find(|m| m.id == *tid && m.enabled && m.is_thinking_model)
-    });
+    let thinking_model = match cfg.thinking_model_id.as_deref() {
+        Some(model_id) => Some(
+            cfg.models
+                .iter()
+                .find(|model| model.id == model_id && model.enabled)
+                .ok_or_else(|| {
+                    ApiError(
+                        StatusCode::BAD_REQUEST,
+                        "Configured thinking model is not enabled".into(),
+                    )
+                })?,
+        ),
+        None => None,
+    };
 
     // Build memory section
     let memory_section = if payload.memories.is_empty() {
