@@ -20,7 +20,7 @@ use axum::{
         sse::{Event, Sse},
         IntoResponse, Response,
     },
-    routing::{delete, get, post, put},
+    routing::{delete, get, post},
     Json, Router,
 };
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
@@ -1553,7 +1553,7 @@ async fn ai_chat_stream(
             let think_spec = provider_spec(&state, think_provider);
             
             if think_spec.keys.is_empty() {
-                yield Ok::<_, std::io::Error>(Event::new().data(
+                yield Ok::<_, std::io::Error>(Event::default().data(
                     serde_json::to_string(&StreamEvent::Error {
                         message: format!("No {} configured for thinking model", think_spec.env_name),
                     }).unwrap()
@@ -1561,7 +1561,7 @@ async fn ai_chat_stream(
                 return;
             }
 
-            yield Ok(Event::new().data(
+            yield Ok(Event::default().data(
                 serde_json::to_string(&StreamEvent::Phase {
                     phase: "thinking".to_string(),
                     model_id: Some(think_model.id.clone()),
@@ -1600,7 +1600,7 @@ async fn ai_chat_stream(
                 let resp = match build_provider_post(&state, &think_spec, key, &body).send().await {
                     Ok(r) => r,
                     Err(e) => {
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Error {
                                 message: format!("Thinking model error: {}", format_error_chain(&e)),
                             }).unwrap()
@@ -1610,7 +1610,7 @@ async fn ai_chat_stream(
                 };
 
                 if !resp.status().is_success() {
-                    yield Ok(Event::new().data(
+                    yield Ok(Event::default().data(
                         serde_json::to_string(&StreamEvent::Error {
                             message: format!("Thinking model HTTP {}", resp.status()),
                         }).unwrap()
@@ -1623,9 +1623,9 @@ async fn ai_chat_stream(
                     let (content, _, _, _) = match read_sse_chat_response(resp, think_spec.id, &think_model.id).await {
                         Ok(c) => c,
                         Err(e) => {
-                            yield Ok(Event::new().data(
+                            yield Ok(Event::default().data(
                                 serde_json::to_string(&StreamEvent::Error {
-                                    message: format!("Thinking stream error: {}", e),
+                                    message: format!("Thinking stream error: {}", e.1),
                                 }).unwrap()
                             ));
                             continue;
@@ -1633,7 +1633,7 @@ async fn ai_chat_stream(
                     };
                     for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
                         let s: String = chunk.iter().collect();
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
                         ));
                     }
@@ -1641,7 +1641,7 @@ async fn ai_chat_stream(
                     let text = match resp.text().await {
                         Ok(t) => t,
                         Err(e) => {
-                            yield Ok(Event::new().data(
+                            yield Ok(Event::default().data(
                                 serde_json::to_string(&StreamEvent::Error {
                                     message: format!("Thinking response error: {}", e),
                                 }).unwrap()
@@ -1652,9 +1652,9 @@ async fn ai_chat_stream(
                     let (content, _, _, _) = match parse_json_chat_response(&text, think_spec.id, &think_model.id) {
                         Ok(c) => c,
                         Err(e) => {
-                            yield Ok(Event::new().data(
+                            yield Ok(Event::default().data(
                                 serde_json::to_string(&StreamEvent::Error {
-                                    message: format!("Thinking parse error: {}", e),
+                                    message: format!("Thinking parse error: {}", e.1),
                                 }).unwrap()
                             ));
                             continue;
@@ -1662,7 +1662,7 @@ async fn ai_chat_stream(
                     };
                     for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
                         let s: String = chunk.iter().collect();
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
                         ));
                     }
@@ -1670,13 +1670,10 @@ async fn ai_chat_stream(
                 break;
             }
 
-            yield Ok(Event::new().data(
-                serde_json::to_string(&StreamEvent::Done { usage: None }).unwrap()
-            ));
         }
 
         // Phase 2: Answer
-        yield Ok(Event::new().data(
+        yield Ok(Event::default().data(
             serde_json::to_string(&StreamEvent::Phase {
                 phase: "answer".to_string(),
                 model_id: Some(payload.model.clone()),
@@ -1686,7 +1683,6 @@ async fn ai_chat_stream(
         let total = answer_spec.keys.len();
         let start = answer_spec.index.fetch_add(1, Ordering::Relaxed) % total;
         let mut last_err = String::from("AI request failed");
-        let mut last_status = StatusCode::TOO_MANY_REQUESTS;
 
         for offset in 0..total {
             let key = &answer_spec.keys[(start + offset) % total];
@@ -1704,14 +1700,13 @@ async fn ai_chat_stream(
                 Ok(r) => r,
                 Err(e) => {
                     if e.is_timeout() {
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Error {
                                 message: format!("{} model '{}' timed out", answer_spec.id, payload.model),
                             }).unwrap()
                         ));
                         return;
                     }
-                    last_status = StatusCode::BAD_GATEWAY;
                     last_err = format!("{} network error: {}", answer_spec.id, format_error_chain(&e));
                     continue;
                 }
@@ -1720,13 +1715,12 @@ async fn ai_chat_stream(
             let status = resp.status();
             if status.as_u16() == 429 {
                 let text = resp.text().await.unwrap_or_default();
-                last_status = StatusCode::TOO_MANY_REQUESTS;
                 last_err = format!("{} rate-limited (429): {text}", answer_spec.id);
                 continue;
             }
             if !status.is_success() {
                 let text = resp.text().await.unwrap_or_default();
-                yield Ok(Event::new().data(
+                yield Ok(Event::default().data(
                     serde_json::to_string(&StreamEvent::Error {
                         message: format!("{} error {}: {}", answer_spec.id, status.as_u16(), extract_groq_error(&text)),
                     }).unwrap()
@@ -1739,9 +1733,9 @@ async fn ai_chat_stream(
                 match read_sse_chat_response(resp, answer_spec.id, &payload.model).await {
                     Ok(c) => c,
                     Err(e) => {
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Error {
-                                message: format!("Answer stream error: {}", e),
+                                message: format!("Answer stream error: {}", e.1),
                             }).unwrap()
                         ));
                         continue;
@@ -1751,7 +1745,7 @@ async fn ai_chat_stream(
                 let text = match resp.text().await {
                     Ok(t) => t,
                     Err(e) => {
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Error {
                                 message: format!("Answer response error: {}", e),
                             }).unwrap()
@@ -1762,9 +1756,9 @@ async fn ai_chat_stream(
                 match parse_json_chat_response(&text, answer_spec.id, &payload.model) {
                     Ok(c) => c,
                     Err(e) => {
-                        yield Ok(Event::new().data(
+                        yield Ok(Event::default().data(
                             serde_json::to_string(&StreamEvent::Error {
-                                message: format!("Answer parse error: {}", e),
+                                message: format!("Answer parse error: {}", e.1),
                             }).unwrap()
                         ));
                         continue;
@@ -1775,7 +1769,7 @@ async fn ai_chat_stream(
             // Stream answer content
             for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
                 let s: String = chunk.iter().collect();
-                yield Ok(Event::new().data(
+                yield Ok(Event::default().data(
                     serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
                 ));
             }
@@ -1796,7 +1790,7 @@ async fn ai_chat_stream(
                     .await;
             }
 
-            yield Ok(Event::new().data(
+            yield Ok(Event::default().data(
                 serde_json::to_string(&StreamEvent::Done {
                     usage: Some(UsageInfo {
                         prompt_tokens,
@@ -1808,7 +1802,7 @@ async fn ai_chat_stream(
             return;
         }
 
-        yield Ok(Event::new().data(
+        yield Ok(Event::default().data(
             serde_json::to_string(&StreamEvent::Error {
                 message: last_err,
             }).unwrap()
