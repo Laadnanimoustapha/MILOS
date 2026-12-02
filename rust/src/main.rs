@@ -766,7 +766,7 @@ async fn admin_save_models(
         default_model: payload.default_model,
         models: payload.models,
         updated_at: Some(BsonDateTime::now()),
-            thinking_model_id,
+        thinking_model_id,
     };
 
     let coll: Collection<AiConfigDoc> = db.collection("ai_config");
