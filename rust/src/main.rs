@@ -1255,16 +1255,16 @@ fn apply_sse_line(
     if let Some(data) = trimmed.strip_prefix("data:") {
         let data = data.trim();
         if data.is_empty() || data == "[DONE]" {
-           return None;
+            return None;
         }
         if let Ok(v) = serde_json::from_str::<Value>(data) {
-           let piece = v["choices"][0]["delta"]["content"]
-               .as_str()
-               .or_else(|| v["choices"][0]["message"]["content"].as_str())
-               .map(str::to_owned);
-           if let Some(piece) = &piece {
-               content.push_str(piece);
-           }
+            let piece = v["choices"][0]["delta"]["content"]
+                .as_str()
+                .or_else(|| v["choices"][0]["message"]["content"].as_str())
+                .map(str::to_owned);
+            if let Some(piece) = &piece {
+                content.push_str(piece);
+            }
             if v["usage"].is_object() {
                 *prompt_tokens = v["usage"]["prompt_tokens"].as_u64().unwrap_or(*prompt_tokens);
                 *completion_tokens = v["usage"]["completion_tokens"]
@@ -1357,8 +1357,7 @@ fn stream_provider_response(
     provider: String,
     model: String,
 ) -> tokio::sync::mpsc::Receiver<Result<ProviderStreamUpdate, ApiError>> {
-    let (tx, rx) =
-        tokio::sync::mpsc::channel::<Result<ProviderStreamUpdate, ApiError>>(8);
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<ProviderStreamUpdate, ApiError>>(8);
     tokio::spawn(async move {
         let mut buf: Vec<u8> = Vec::new();
         let mut content = String::new();
