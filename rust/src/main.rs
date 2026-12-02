@@ -48,25 +48,25 @@ struct AppState {
     http: reqwest::Client,
 }
 
-struct ProviderSpec<'a> {
-    id: &'a str,
-    chat_url: &'a str,
-    models_url: &'a str,
-    env_name: &'a str,
-    keys: &'a [String],
-    index: &'a AtomicUsize,
+struct ProviderSpec {
+    id: &'static str,
+    chat_url: &'static str,
+    models_url: &'static str,
+    env_name: &'static str,
+    keys: Vec<String>,
+    index: Arc<AtomicUsize>,
     stream: bool,
 }
 
-fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
+fn provider_spec(state: &AppState, provider: &str) -> ProviderSpec {
     match provider.trim().to_lowercase().as_str() {
         "nvidia" => ProviderSpec {
             id: "nvidia",
             chat_url: "https://integrate.api.nvidia.com/v1/chat/completions",
             models_url: "https://integrate.api.nvidia.com/v1/models",
             env_name: "NVIDIA_API_KEYS",
-            keys: &state.nvidia_keys,
-            index: &state.nvidia_index,
+            keys: state.nvidia_keys.clone(),
+            index: Arc::clone(&state.nvidia_index),
             stream: true,
         },
         "gemini" => ProviderSpec {
@@ -74,8 +74,8 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
             chat_url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
             models_url: "https://generativelanguage.googleapis.com/v1beta/openai/models",
             env_name: "GEMINI_API_KEYS",
-            keys: &state.gemini_keys,
-            index: &state.gemini_index,
+            keys: state.gemini_keys.clone(),
+            index: Arc::clone(&state.gemini_index),
             stream: false,
         },
         "openrouter" => ProviderSpec {
@@ -83,8 +83,8 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
             chat_url: "https://openrouter.ai/api/v1/chat/completions",
             models_url: "https://openrouter.ai/api/v1/models",
             env_name: "OPENROUTER_API_KEYS",
-            keys: &state.openrouter_keys,
-            index: &state.openrouter_index,
+            keys: state.openrouter_keys.clone(),
+            index: Arc::clone(&state.openrouter_index),
             stream: false,
         },
         _ => ProviderSpec {
@@ -92,8 +92,8 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
             chat_url: "https://api.groq.com/openai/v1/chat/completions",
             models_url: "https://api.groq.com/openai/v1/models",
             env_name: "GROQ_API_KEYS",
-            keys: &state.groq_keys,
-            index: &state.groq_index,
+            keys: state.groq_keys.clone(),
+            index: Arc::clone(&state.groq_index),
             stream: false,
         },
     }
@@ -101,7 +101,7 @@ fn provider_spec<'a>(state: &'a AppState, provider: &str) -> ProviderSpec<'a> {
 
 fn build_provider_post(
     state: &AppState,
-    spec: &ProviderSpec<'_>,
+    spec: &ProviderSpec,
     key: &str,
     body: &Value,
 ) -> reqwest::RequestBuilder {
@@ -1490,12 +1490,12 @@ async fn ai_chat_stream(
     }
 
     let answer_provider = answer_model
-        .map(|m| m.provider.as_str())
-        .unwrap_or("groq");
+        .map(|model| model.provider.clone())
+        .unwrap_or_else(|| "groq".into());
     if answer_provider.eq_ignore_ascii_case("github") {
         return Err(github_models_retired());
     }
-    let answer_spec = provider_spec(&state, answer_provider);
+    let answer_spec = provider_spec(&state, &answer_provider);
 
     if answer_spec.keys.is_empty() {
         return Err(ApiError(
@@ -1510,6 +1510,7 @@ async fn ai_chat_stream(
             cfg.models
                 .iter()
                 .find(|model| model.id == model_id && model.enabled)
+                .cloned()
                 .ok_or_else(|| {
                     ApiError(
                         StatusCode::BAD_REQUEST,
