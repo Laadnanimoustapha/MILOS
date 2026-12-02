@@ -76,7 +76,7 @@ fn provider_spec(state: &AppState, provider: &str) -> ProviderSpec {
             env_name: "GEMINI_API_KEYS",
             keys: state.gemini_keys.clone(),
             index: Arc::clone(&state.gemini_index),
-            stream: false,
+            stream: true,
         },
         "openrouter" => ProviderSpec {
             id: "openrouter",
@@ -85,7 +85,7 @@ fn provider_spec(state: &AppState, provider: &str) -> ProviderSpec {
             env_name: "OPENROUTER_API_KEYS",
             keys: state.openrouter_keys.clone(),
             index: Arc::clone(&state.openrouter_index),
-            stream: false,
+            stream: true,
         },
         _ => ProviderSpec {
             id: "groq",
@@ -94,7 +94,7 @@ fn provider_spec(state: &AppState, provider: &str) -> ProviderSpec {
             env_name: "GROQ_API_KEYS",
             keys: state.groq_keys.clone(),
             index: Arc::clone(&state.groq_index),
-            stream: false,
+            stream: true,
         },
     }
 }
@@ -1250,19 +1250,21 @@ fn apply_sse_line(
     prompt_tokens: &mut u64,
     completion_tokens: &mut u64,
     total_tokens: &mut u64,
-) {
+) -> Option<String> {
     let trimmed = line.trim();
     if let Some(data) = trimmed.strip_prefix("data:") {
         let data = data.trim();
         if data.is_empty() || data == "[DONE]" {
-            return;
+           return None;
         }
         if let Ok(v) = serde_json::from_str::<Value>(data) {
-            if let Some(piece) = v["choices"][0]["delta"]["content"].as_str() {
-                content.push_str(piece);
-            } else if let Some(full) = v["choices"][0]["message"]["content"].as_str() {
-                content.push_str(full);
-            }
+           let piece = v["choices"][0]["delta"]["content"]
+               .as_str()
+               .or_else(|| v["choices"][0]["message"]["content"].as_str())
+               .map(str::to_owned);
+           if let Some(piece) = &piece {
+               content.push_str(piece);
+           }
             if v["usage"].is_object() {
                 *prompt_tokens = v["usage"]["prompt_tokens"].as_u64().unwrap_or(*prompt_tokens);
                 *completion_tokens = v["usage"]["completion_tokens"]
@@ -1272,8 +1274,10 @@ fn apply_sse_line(
                     .as_u64()
                     .unwrap_or(*prompt_tokens + *completion_tokens);
             }
+            return piece;
         }
     }
+    None
 }
 
 async fn read_sse_chat_response(
@@ -1304,7 +1308,7 @@ async fn read_sse_chat_response(
         while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
             let line_bytes: Vec<u8> = buf.drain(..=pos).collect();
             let line = String::from_utf8_lossy(&line_bytes);
-            apply_sse_line(
+            let _ = apply_sse_line(
                 &line,
                 &mut content,
                 &mut prompt_tokens,
@@ -1317,7 +1321,7 @@ async fn read_sse_chat_response(
     if !buf.is_empty() {
         let tail = String::from_utf8_lossy(&buf);
         if tail.trim_start().starts_with("data:") {
-            apply_sse_line(
+            let _ = apply_sse_line(
                 &tail,
                 &mut content,
                 &mut prompt_tokens,
@@ -1337,6 +1341,112 @@ async fn read_sse_chat_response(
         ));
     }
     Ok((trimmed, prompt_tokens, completion_tokens, total_tokens))
+}
+
+enum ProviderStreamUpdate {
+    Delta(String),
+    Usage {
+        prompt_tokens: u64,
+        completion_tokens: u64,
+        total_tokens: u64,
+    },
+}
+
+fn stream_provider_response(
+    mut resp: reqwest::Response,
+    provider: String,
+    model: String,
+) -> tokio::sync::mpsc::Receiver<Result<ProviderStreamUpdate, ApiError>> {
+    let (tx, rx) =
+        tokio::sync::mpsc::channel::<Result<ProviderStreamUpdate, ApiError>>(8);
+    tokio::spawn(async move {
+        let mut buf: Vec<u8> = Vec::new();
+        let mut content = String::new();
+        let mut prompt_tokens = 0;
+        let mut completion_tokens = 0;
+        let mut total_tokens = 0;
+
+        loop {
+            let chunk = match resp.chunk().await {
+                Ok(Some(chunk)) => chunk,
+                Ok(None) => break,
+                Err(e) => {
+                    let error = if e.is_timeout() {
+                        ApiError(
+                            StatusCode::GATEWAY_TIMEOUT,
+                            format!("{provider} model '{model}' timed out while streaming"),
+                        )
+                    } else {
+                        ApiError(
+                            StatusCode::BAD_GATEWAY,
+                            format!("{provider} stream error: {}", format_error_chain(&e)),
+                        )
+                    };
+                    let _ = tx.send(Err(error)).await;
+                    return;
+                }
+            };
+
+            buf.extend_from_slice(&chunk);
+            while let Some(pos) = buf.iter().position(|&b| b == b'\n') {
+                let line_bytes: Vec<u8> = buf.drain(..=pos).collect();
+                let line = String::from_utf8_lossy(&line_bytes);
+                if let Some(delta) = apply_sse_line(
+                    &line,
+                    &mut content,
+                    &mut prompt_tokens,
+                    &mut completion_tokens,
+                    &mut total_tokens,
+                ) {
+                    if tx
+                        .send(Ok(ProviderStreamUpdate::Delta(delta)))
+                        .await
+                        .is_err()
+                    {
+                        return;
+                    }
+                }
+            }
+        }
+
+        if !buf.is_empty() {
+            let tail = String::from_utf8_lossy(&buf);
+            if let Some(delta) = apply_sse_line(
+                &tail,
+                &mut content,
+                &mut prompt_tokens,
+                &mut completion_tokens,
+                &mut total_tokens,
+            ) {
+                if tx
+                    .send(Ok(ProviderStreamUpdate::Delta(delta)))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+            }
+        }
+
+        if content.trim().is_empty() {
+            let _ = tx
+                .send(Err(ApiError(
+                    StatusCode::BAD_GATEWAY,
+                    format!("{provider} returned an empty response for model '{model}'"),
+                )))
+                .await;
+            return;
+        }
+
+        let _ = tx
+            .send(Ok(ProviderStreamUpdate::Usage {
+                prompt_tokens,
+                completion_tokens,
+                total_tokens,
+            }))
+            .await;
+    });
+    rx
 }
 
 #[derive(Deserialize)]
@@ -1621,22 +1731,28 @@ async fn ai_chat_stream(
 
                 // Stream thinking response
                 if think_spec.stream {
-                    let (content, _, _, _) = match read_sse_chat_response(resp, think_spec.id, &think_model.id).await {
-                        Ok(c) => c,
-                        Err(e) => {
-                            yield Ok(Event::default().data(
-                                serde_json::to_string(&StreamEvent::Error {
-                                    message: format!("Thinking stream error: {}", e.1),
-                                }).unwrap()
-                            ));
-                            continue;
+                    let mut updates = stream_provider_response(
+                        resp,
+                        think_spec.id.to_string(),
+                        think_model.id.clone(),
+                    );
+                    while let Some(update) = updates.recv().await {
+                        match update {
+                            Ok(ProviderStreamUpdate::Delta(content)) => {
+                                yield Ok(Event::default().data(
+                                    serde_json::to_string(&StreamEvent::Delta { content }).unwrap()
+                                ));
+                            }
+                            Ok(ProviderStreamUpdate::Usage { .. }) => {}
+                            Err(e) => {
+                                yield Ok(Event::default().data(
+                                    serde_json::to_string(&StreamEvent::Error {
+                                        message: format!("Thinking stream error: {}", e.1),
+                                    }).unwrap()
+                                ));
+                                return;
+                            }
                         }
-                    };
-                    for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
-                        let s: String = chunk.iter().collect();
-                        yield Ok(Event::default().data(
-                            serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
-                        ));
                     }
                 } else {
                     let text = match resp.text().await {
@@ -1731,17 +1847,43 @@ async fn ai_chat_stream(
 
             // Stream answer
             let (content, prompt_tokens, completion_tokens, total_tokens) = if answer_spec.stream {
-                match read_sse_chat_response(resp, answer_spec.id, &payload.model).await {
-                    Ok(c) => c,
-                    Err(e) => {
-                        yield Ok(Event::default().data(
-                            serde_json::to_string(&StreamEvent::Error {
-                                message: format!("Answer stream error: {}", e.1),
-                            }).unwrap()
-                        ));
-                        continue;
+                let mut content = String::new();
+                let mut prompt_tokens = 0;
+                let mut completion_tokens = 0;
+                let mut total_tokens = 0;
+                let mut updates = stream_provider_response(
+                    resp,
+                    answer_spec.id.to_string(),
+                    payload.model.clone(),
+                );
+                while let Some(update) = updates.recv().await {
+                    match update {
+                        Ok(ProviderStreamUpdate::Delta(delta)) => {
+                            content.push_str(&delta);
+                            yield Ok(Event::default().data(
+                                serde_json::to_string(&StreamEvent::Delta { content: delta }).unwrap()
+                            ));
+                        }
+                        Ok(ProviderStreamUpdate::Usage {
+                            prompt_tokens: prompt,
+                            completion_tokens: completion,
+                            total_tokens: total,
+                        }) => {
+                            prompt_tokens = prompt;
+                            completion_tokens = completion;
+                            total_tokens = total;
+                        }
+                        Err(e) => {
+                            yield Ok(Event::default().data(
+                                serde_json::to_string(&StreamEvent::Error {
+                                    message: format!("Answer stream error: {}", e.1),
+                                }).unwrap()
+                            ));
+                            return;
+                        }
                     }
                 }
+                (content, prompt_tokens, completion_tokens, total_tokens)
             } else {
                 let text = match resp.text().await {
                     Ok(t) => t,
@@ -1767,12 +1909,13 @@ async fn ai_chat_stream(
                 }
             };
 
-            // Stream answer content
-            for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
-                let s: String = chunk.iter().collect();
-                yield Ok(Event::default().data(
-                    serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
-                ));
+            if !answer_spec.stream {
+                for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
+                    let s: String = chunk.iter().collect();
+                    yield Ok(Event::default().data(
+                        serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
+                    ));
+                }
             }
 
             // Log usage

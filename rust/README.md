@@ -30,7 +30,7 @@ See `.env.example`.
 
 ## Streaming Chat
 
-The `/api/ai/chat/stream` endpoint provides a two-phase streaming experience:
+The `/api/ai/chat/stream` endpoint forwards provider SSE chunks as they arrive and provides a two-phase streaming experience:
 
 1. **Thinking phase** — A configured thinking model provides a concise summary of its reasoning
 2. **Answer phase** — The user-selected model generates the final response

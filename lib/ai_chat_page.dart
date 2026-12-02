@@ -525,6 +525,8 @@ class _ChatViewState extends State<_ChatView> {
       _sending = true;
       _error = null;
       _pendingTasks = null;
+      thinkingContent = '';
+      answerContent = '';
     });
 
     final userMsg = ChatMessage(
@@ -540,68 +542,69 @@ class _ChatViewState extends State<_ChatView> {
         .map((m) => m.toApiMap())
         .toList();
 
-      // State for streaming
-      String thinkingContent = '';
-      String answerContent = '';
-      String currentPhase = '';
+    String currentPhase = '';
 
     try {
-          final streamFuture = _sendChatStream(apiMessages);
+      final streamFuture = _sendChatStream(apiMessages);
 
-          await for (final event in await streamFuture) {
-      if (!mounted) break;
+      await for (final event in await streamFuture) {
+        if (!mounted) break;
 
-      if (event.type == 'phase') {
-        setState(() {
-          currentPhase = event.content ?? '';
+        if (event.type == 'phase') {
+          setState(() {
+            currentPhase = event.content ?? '';
             if (currentPhase == 'thinking') {
-            thinkingContent = '';
+              thinkingContent = '';
             } else if (currentPhase == 'answer') {
-            answerContent = '';
+              answerContent = '';
             }
-        });
-      } else if (event.type == 'delta') {
-        final delta = event.content ?? '';
-        if (currentPhase == 'thinking') {
-          setState(() => thinkingContent += delta);
-        } else if (currentPhase == 'answer') {
-          setState(() => answerContent += delta);
-        }
-        _scrollToBottom();
-      } else if (event.type == 'done') {
-        // Extract and persist any new memory facts before stripping tags.
-        final reply = answerContent.isNotEmpty ? answerContent : thinkingContent;
-        _extractAndSaveMemories(reply);
-
-        // Strip both JSON and memory blocks from stored/displayed reply.
-        final cleanReply = _stripSpecialBlocks(reply);
-        final extracted = _extractTasks(reply);
-
-        if (cleanReply.isEmpty && extracted == null) {
-          throw GroqException(
-            _chatText(
-              widget.arabic,
-              'Empty response from AI model.',
-              'لم يرجع النموذج أي رد.',
-            ),
-            );
-        }
-
-        final assistantMsg = ChatMessage(
-          role: 'assistant',
-          content: cleanReply.isEmpty ? '(tasks generated below)' : cleanReply,
-          timestamp: DateTime.now(),
-        );
-        widget.session.messages.add(assistantMsg);
-        widget.onMessageAdded();
-
-        if (extracted != null && mounted) {
-          setState(() => _pendingTasks = extracted);
+          });
+        } else if (event.type == 'delta') {
+          final delta = event.content ?? '';
+          if (currentPhase == 'thinking') {
+            setState(() => thinkingContent += delta);
+          } else if (currentPhase == 'answer') {
+            setState(() => answerContent += delta);
           }
-      } else if (event.type == 'error') {
-        throw GroqException(event.content ?? 'Unknown streaming error');
-      }
+          _scrollToBottom();
+        } else if (event.type == 'done') {
+          // Extract and persist any new memory facts before stripping tags.
+          final reply = answerContent.isNotEmpty
+              ? answerContent
+              : thinkingContent;
+          _extractAndSaveMemories(reply);
+
+          // Strip both JSON and memory blocks from stored/displayed reply.
+          final cleanReply = _stripSpecialBlocks(reply);
+          final extracted = _extractTasks(reply);
+
+          if (cleanReply.isEmpty && extracted == null) {
+            throw GroqException(
+              _chatText(
+                widget.arabic,
+                'Empty response from AI model.',
+                'لم يرجع النموذج أي رد.',
+              ),
+            );
+          }
+
+          final assistantMsg = ChatMessage(
+            role: 'assistant',
+            content: cleanReply.isEmpty
+                ? '(tasks generated below)'
+                : cleanReply,
+            timestamp: DateTime.now(),
+          );
+          widget.session.messages.add(assistantMsg);
+          widget.onMessageAdded();
+
+          if (extracted != null && mounted) {
+            setState(() => _pendingTasks = extracted);
+          }
+        } else if (event.type == 'error') {
+          throw GroqException(event.content ?? 'Unknown streaming error');
         }
+      }
     } on GroqException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
@@ -620,17 +623,19 @@ class _ChatViewState extends State<_ChatView> {
     }
   }
 
-    Future<Stream<StreamEvent>> _sendChatStream(List<Map<String, String>> messages) {
-        final memories = _memoryStore.load();
-        return memories.then((mems) {
-          return ApiClient.aiChatStream(
-            model: widget.session.model,
-            messages: messages,
-            currentDatetime: _currentLocalDateTimeString(),
-            memories: mems,
-          );
-        });
-      }
+  Future<Stream<StreamEvent>> _sendChatStream(
+    List<Map<String, String>> messages,
+  ) {
+    final memories = _memoryStore.load();
+    return memories.then((mems) {
+      return ApiClient.aiChatStream(
+        model: widget.session.model,
+        messages: messages,
+        currentDatetime: _currentLocalDateTimeString(),
+        memories: mems,
+      );
+    });
+  }
 
   List<Map<String, dynamic>>? _extractTasks(String reply) {
     // Use regex so surrounding whitespace/newlines around markers are tolerated.
@@ -912,28 +917,29 @@ class _ChatViewState extends State<_ChatView> {
                 ),
         ),
 
-            // Thinking / Answer phases.
-            if (_sending && (thinkingContent.isNotEmpty || answerContent.isNotEmpty))
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (thinkingContent.isNotEmpty)
-                      _PhaseBubble(
-                        phase: 'thinking',
-                        content: thinkingContent,
-                        arabic: widget.arabic,
-                      ),
-                    if (answerContent.isNotEmpty)
-                      _PhaseBubble(
-                        phase: 'answer',
-                        content: answerContent,
-                        arabic: widget.arabic,
-                      ),
-                  ],
-                ),
-              ),
+        // Thinking / Answer phases.
+        if (_sending &&
+            (thinkingContent.isNotEmpty || answerContent.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (thinkingContent.isNotEmpty)
+                  _PhaseBubble(
+                    phase: 'thinking',
+                    content: thinkingContent,
+                    arabic: widget.arabic,
+                  ),
+                if (answerContent.isNotEmpty)
+                  _PhaseBubble(
+                    phase: 'answer',
+                    content: answerContent,
+                    arabic: widget.arabic,
+                  ),
+              ],
+            ),
+          ),
 
         // Pending task approval panel.
         if (_pendingTasks != null)
@@ -985,7 +991,9 @@ class _PhaseBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isThinking = phase == 'thinking';
     final color = isThinking ? Colors.purple : _teal;
-        final bgColor = isThinking ? Colors.purple.withValues(alpha: 0.1) : _teal.withValues(alpha: 0.1);
+    final bgColor = isThinking
+        ? Colors.purple.withValues(alpha: 0.1)
+        : _teal.withValues(alpha: 0.1);
     final label = isThinking
         ? (arabic ? 'التفكير' : 'Thinking')
         : (arabic ? 'الإجابة' : 'Answer');
@@ -996,7 +1004,7 @@ class _PhaseBubble extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1020,10 +1028,7 @@ class _PhaseBubble extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            content,
-            style: const TextStyle(fontSize: 14, height: 1.5),
-          ),
+          Text(content, style: const TextStyle(fontSize: 14, height: 1.5)),
         ],
       ),
     );
