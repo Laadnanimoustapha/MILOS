@@ -16,7 +16,7 @@ use axum::{
     async_trait,
     extract::{FromRequestParts, Path, Query, State},
     http::{header, request::Parts, StatusCode},
-    response::{IntoResponse, Response},
+    response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
     routing::{delete, get, post, put},
     Json, Router,
 };
@@ -180,6 +180,8 @@ struct AiModelEntry {
     enabled: bool,
     #[serde(default)]
     icon: String,
+    #[serde(default)]
+    is_thinking_model: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -190,6 +192,7 @@ struct AiConfigDoc {
     default_model: String,
     models: Vec<AiModelEntry>,
     updated_at: Option<BsonDateTime>,
+    thinking_model_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -210,6 +213,15 @@ fn default_ai_config() -> AiConfigDoc {
         version: "v1-default".into(),
         default_model: "openai/gpt-oss-20b".into(),
         models: vec![
+            AiModelEntry { id: "openai/gpt-oss-20b".into(), name: "GPT-OSS 20B (fast)".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
+            AiModelEntry { id: "openai/gpt-oss-120b".into(), name: "GPT-OSS 120B".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
+            AiModelEntry { id: "qwen/qwen3.8-27b".into(), name: "Qwen 3.8 27B".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
+            AiModelEntry { id: "allam-2-7b".into(), name: "ALLaM 2 7B (Arabic)".into(), provider: "groq".into(), enabled: true, icon: String::new(), is_thinking_model: false },
+        ],
+        updated_at: None,
+        thinking_model_id: None,
+    }
+}
             AiModelEntry { id: "openai/gpt-oss-20b".into(), name: "GPT-OSS 20B (fast)".into(), provider: "groq".into(), enabled: true, icon: String::new() },
             AiModelEntry { id: "openai/gpt-oss-120b".into(), name: "GPT-OSS 120B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
             AiModelEntry { id: "qwen/qwen3.8-27b".into(), name: "Qwen 3.8 27B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
@@ -373,6 +385,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/backup/clear", delete(clear_backup))
         .route("/api/ai/models", get(get_ai_models))
         .route("/api/ai/chat", post(ai_chat))
+                .route("/api/ai/chat/stream", post(ai_chat_stream))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
@@ -710,6 +723,7 @@ async fn admin_get_models(
     Ok(Json(json!({
         "version": cfg.version,
         "default_model": cfg.default_model,
+        "thinking_model_id": cfg.thinking_model_id,
         "models": cfg.models,
     })))
 }
@@ -718,6 +732,7 @@ async fn admin_get_models(
 struct SaveModelsRequest {
     default_model: String,
     models: Vec<AiModelEntry>,
+    thinking_model_id: Option<String>,
 }
 
 async fn admin_save_models(
@@ -744,6 +759,7 @@ async fn admin_save_models(
         default_model: payload.default_model,
         models: payload.models,
         updated_at: Some(BsonDateTime::now()),
+            thinking_model_id: payload.thinking_model_id,
     };
 
     let coll: Collection<AiConfigDoc> = db.collection("ai_config");
@@ -756,6 +772,7 @@ async fn admin_save_models(
             "$set": {
                 "version": &cfg.version,
                 "default_model": &cfg.default_model,
+                            "thinking_model_id": &cfg.thinking_model_id,
                 "models": bson_models,
                 "updated_at": BsonDateTime::now(),
             }
@@ -1412,4 +1429,373 @@ fn extract_groq_error(body: &str) -> String {
     } else {
         body.to_string()
     }
+}
+
+// ---------------------------------------------------------------------------
+// Streaming chat endpoint with thinking model support
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct AiChatStreamRequest {
+    model: String,
+    messages: Vec<Value>,
+    #[serde(default)]
+    current_datetime: Option<String>,
+    #[serde(default)]
+    memories: Vec<String>,
+}
+
+/// SSE event format for streaming chat responses
+#[derive(Debug, Serialize)]
+#[serde(tag = "type", content = "data")]
+enum StreamEvent {
+    #[serde(rename = "phase")]
+    Phase { phase: String, model_id: Option<String> },
+    #[serde(rename = "delta")]
+    Delta { content: String },
+    #[serde(rename = "done")]
+    Done { usage: Option<UsageInfo> },
+    #[serde(rename = "error")]
+    Error { message: String },
+}
+
+#[derive(Debug, Serialize)]
+struct UsageInfo {
+    prompt_tokens: u64,
+    completion_tokens: u64,
+    total_tokens: u64,
+}
+
+async fn ai_chat_stream(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(payload): Json<AiChatStreamRequest>,
+) -> Result<Response, ApiError> {
+    let cfg = load_ai_config(&state).await;
+    
+    // Validate the answer model
+    let answer_model = cfg.models.iter().find(|m| m.id == payload.model);
+    if !cfg.models.is_empty() && !answer_model.is_some_and(|m| m.enabled) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            format!("Model '{}' is not enabled on the server", payload.model),
+        ));
+    }
+
+    let answer_provider = answer_model
+        .map(|m| m.provider.as_str())
+        .unwrap_or("groq");
+    if answer_provider.eq_ignore_ascii_case("github") {
+        return Err(github_models_retired());
+    }
+    let answer_spec = provider_spec(&state, answer_provider);
+
+    if answer_spec.keys.is_empty() {
+        return Err(ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("No {} configured on server", answer_spec.env_name),
+        ));
+    }
+
+    // Check for thinking model
+    let thinking_model = cfg.thinking_model_id.as_ref().and_then(|tid| {
+        cfg.models.iter().find(|m| m.id == *tid && m.enabled && m.is_thinking_model)
+    });
+
+    // Build memory section
+    let memory_section = if payload.memories.is_empty() {
+        String::from("(nothing yet — you will learn as the conversation unfolds)")
+    } else {
+        payload
+            .memories
+            .iter()
+            .map(|m| format!("- {m}"))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let current_dt = payload
+        .current_datetime
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("unknown");
+    let system_prompt = SYSTEM_PROMPT_TEMPLATE
+        .replace("REPLACE_MEMORY", &memory_section)
+        .replace("REPLACE_CURRENT_DATETIME", current_dt);
+
+    // Prepare full messages with system prompt
+    let mut full_messages = Vec::with_capacity(payload.messages.len() + 1);
+    full_messages.push(json!({ "role": "system", "content": system_prompt }));
+    full_messages.extend(payload.messages.clone());
+
+    // Create SSE response stream
+    let stream = async_stream::stream! {
+        // Phase 1: Thinking (if configured)
+        if let Some(think_model) = thinking_model {
+            let think_provider = think_model.provider.as_str();
+            let think_spec = provider_spec(&state, think_provider);
+            
+            if think_spec.keys.is_empty() {
+                yield Ok::<_, std::io::Error>(Event::new().data(
+                    serde_json::to_string(&StreamEvent::Error {
+                        message: format!("No {} configured for thinking model", think_spec.env_name),
+                    }).unwrap()
+                ));
+                return;
+            }
+
+            yield Ok(Event::new().data(
+                serde_json::to_string(&StreamEvent::Phase {
+                    phase: "thinking".to_string(),
+                    model_id: Some(think_model.id.clone()),
+                }).unwrap()
+            ));
+
+            // Build thinking prompt
+            let thinking_prompt = format!(
+                "You are a concise thinking assistant. Summarize your reasoning briefly in 1-2 sentences, then respond to: {}",
+                payload.messages.last()
+                    .and_then(|m| m.get("content"))
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("the user's query")
+            );
+
+            let think_messages = vec![
+                json!({ "role": "system", "content": "Provide a brief, user-facing summary of your reasoning. Do not reveal private chain-of-thought." }),
+                json!({ "role": "user", "content": thinking_prompt }),
+            ];
+
+            let total = think_spec.keys.len();
+            let start = think_spec.index.fetch_add(1, Ordering::Relaxed) % total;
+            
+            for offset in 0..total {
+                let key = &think_spec.keys[(start + offset) % total];
+                let mut body = json!({
+                    "model": think_model.id,
+                    "messages": &think_messages,
+                    "temperature": 0.3,
+                    "max_tokens": 200,
+                });
+                if think_spec.stream {
+                    body["stream"] = json!(true);
+                }
+
+                let resp = match build_provider_post(&state, &think_spec, key, &body).send().await {
+                    Ok(r) => r,
+                    Err(e) => {
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Error {
+                                message: format!("Thinking model error: {}", format_error_chain(&e)),
+                            }).unwrap()
+                        ));
+                        continue;
+                    }
+                };
+
+                if !resp.status().is_success() {
+                    yield Ok(Event::new().data(
+                        serde_json::to_string(&StreamEvent::Error {
+                            message: format!("Thinking model HTTP {}", resp.status()),
+                        }).unwrap()
+                    ));
+                    continue;
+                }
+
+                // Stream thinking response
+                if think_spec.stream {
+                    let (content, _, _, _) = match read_sse_chat_response(resp, think_spec.id, &think_model.id).await {
+                        Ok(c) => c,
+                        Err(e) => {
+                            yield Ok(Event::new().data(
+                                serde_json::to_string(&StreamEvent::Error {
+                                    message: format!("Thinking stream error: {}", e),
+                                }).unwrap()
+                            ));
+                            continue;
+                        }
+                    };
+                    for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
+                        let s: String = chunk.iter().collect();
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
+                        ));
+                    }
+                } else {
+                    let text = match resp.text().await {
+                        Ok(t) => t,
+                        Err(e) => {
+                            yield Ok(Event::new().data(
+                                serde_json::to_string(&StreamEvent::Error {
+                                    message: format!("Thinking response error: {}", e),
+                                }).unwrap()
+                            ));
+                            continue;
+                        }
+                    };
+                    let (content, _, _, _) = match parse_json_chat_response(&text, think_spec.id, &think_model.id) {
+                        Ok(c) => c,
+                        Err(e) => {
+                            yield Ok(Event::new().data(
+                                serde_json::to_string(&StreamEvent::Error {
+                                    message: format!("Thinking parse error: {}", e),
+                                }).unwrap()
+                            ));
+                            continue;
+                        }
+                    };
+                    for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
+                        let s: String = chunk.iter().collect();
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
+                        ));
+                    }
+                }
+                break;
+            }
+
+            yield Ok(Event::new().data(
+                serde_json::to_string(&StreamEvent::Done { usage: None }).unwrap()
+            ));
+        }
+
+        // Phase 2: Answer
+        yield Ok(Event::new().data(
+            serde_json::to_string(&StreamEvent::Phase {
+                phase: "answer".to_string(),
+                model_id: Some(payload.model.clone()),
+            }).unwrap()
+        ));
+
+        let total = answer_spec.keys.len();
+        let start = answer_spec.index.fetch_add(1, Ordering::Relaxed) % total;
+        let mut last_err = String::from("AI request failed");
+        let mut last_status = StatusCode::TOO_MANY_REQUESTS;
+
+        for offset in 0..total {
+            let key = &answer_spec.keys[(start + offset) % total];
+            let mut body = json!({
+                "model": payload.model,
+                "messages": &full_messages,
+                "temperature": 0.4,
+                "max_tokens": 1536,
+            });
+            if answer_spec.stream {
+                body["stream"] = json!(true);
+            }
+
+            let resp = match build_provider_post(&state, &answer_spec, key, &body).send().await {
+                Ok(r) => r,
+                Err(e) => {
+                    if e.is_timeout() {
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Error {
+                                message: format!("{} model '{}' timed out", answer_spec.id, payload.model),
+                            }).unwrap()
+                        ));
+                        return;
+                    }
+                    last_status = StatusCode::BAD_GATEWAY;
+                    last_err = format!("{} network error: {}", answer_spec.id, format_error_chain(&e));
+                    continue;
+                }
+            };
+
+            let status = resp.status();
+            if status.as_u16() == 429 {
+                let text = resp.text().await.unwrap_or_default();
+                last_status = StatusCode::TOO_MANY_REQUESTS;
+                last_err = format!("{} rate-limited (429): {text}", answer_spec.id);
+                continue;
+            }
+            if !status.is_success() {
+                let text = resp.text().await.unwrap_or_default();
+                yield Ok(Event::new().data(
+                    serde_json::to_string(&StreamEvent::Error {
+                        message: format!("{} error {}: {}", answer_spec.id, status.as_u16(), extract_groq_error(&text)),
+                    }).unwrap()
+                ));
+                return;
+            }
+
+            // Stream answer
+            let (content, prompt_tokens, completion_tokens, total_tokens) = if answer_spec.stream {
+                match read_sse_chat_response(resp, answer_spec.id, &payload.model).await {
+                    Ok(c) => c,
+                    Err(e) => {
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Error {
+                                message: format!("Answer stream error: {}", e),
+                            }).unwrap()
+                        ));
+                        continue;
+                    }
+                }
+            } else {
+                let text = match resp.text().await {
+                    Ok(t) => t,
+                    Err(e) => {
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Error {
+                                message: format!("Answer response error: {}", e),
+                            }).unwrap()
+                        ));
+                        continue;
+                    }
+                };
+                match parse_json_chat_response(&text, answer_spec.id, &payload.model) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        yield Ok(Event::new().data(
+                            serde_json::to_string(&StreamEvent::Error {
+                                message: format!("Answer parse error: {}", e),
+                            }).unwrap()
+                        ));
+                        continue;
+                    }
+                }
+            };
+
+            // Stream answer content
+            for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
+                let s: String = chunk.iter().collect();
+                yield Ok(Event::new().data(
+                    serde_json::to_string(&StreamEvent::Delta { content: s }).unwrap()
+                ));
+            }
+
+            // Log usage
+            if let Some(db) = &state.db {
+                let logs: Collection<UsageLogDoc> = db.collection("usage_logs");
+                let _ = logs
+                    .insert_one(UsageLogDoc {
+                        user_email: auth.email.clone(),
+                        model: payload.model.clone(),
+                        provider: answer_spec.id.to_string(),
+                        prompt_tokens,
+                        completion_tokens,
+                        total_tokens,
+                        created_at: BsonDateTime::now(),
+                    })
+                    .await;
+            }
+
+            yield Ok(Event::new().data(
+                serde_json::to_string(&StreamEvent::Done {
+                    usage: Some(UsageInfo {
+                        prompt_tokens,
+                        completion_tokens,
+                        total_tokens,
+                    }),
+                }).unwrap()
+            ));
+            return;
+        }
+
+        yield Ok(Event::new().data(
+            serde_json::to_string(&StreamEvent::Error {
+                message: last_err,
+            }).unwrap()
+        ));
+    };
+
+    Ok(Sse::new(stream).into_response())
 }

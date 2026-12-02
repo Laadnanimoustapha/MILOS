@@ -3,7 +3,40 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+class StreamEvent {
+  final String type;
+  final String? content;
+  final String? modelId;
+  final int? promptTokens;
+  final int? completionTokens;
+  final int? totalTokens;
+
+  StreamEvent({
+    required this.type,
+    this.content,
+    this.modelId,
+    this.promptTokens,
+    this.completionTokens,
+    this.totalTokens,
+  });
+
+  factory StreamEvent.fromJson(Map<String, dynamic> json) {
+    final type = json['type'] as String? ?? 'unknown';
+    return StreamEvent(
+      type: type,
+      content: json['content'] as String?,
+      modelId: json['model_id'] as String?,
+      promptTokens: json['usage']?['prompt_tokens'] as int?,
+      completionTokens: json['usage']?['completion_tokens'] as int?,
+      totalTokens: json['usage']?['total_tokens'] as int?,
+    );
+  }
+}
+
+/// Persists JWT auth session and server URL in SharedPreferences.
 
 /// Persists JWT auth session and server URL in SharedPreferences.
 class AuthStore {
@@ -139,6 +172,102 @@ class ApiClient {
       timeoutSeconds: 65,
     );
     return (res['content'] as String? ?? '').trim();
+  }
+
+  /// Streams chat responses from the new /api/ai/chat/stream endpoint.
+  /// Emits events for phase changes (thinking/answer), text deltas, and completion.
+  static Stream<StreamEvent> aiChatStream({
+    required String model,
+    required List<Map<String, String>> messages,
+    String? currentDatetime,
+    List<String> memories = const [],
+  }) async* {
+    if (kIsWeb) {
+      yield StreamEvent(type: 'error', content: 'Backend sync requires mobile or desktop.');
+      return;
+    }
+
+    final token = (await AuthStore.loadSession()).token;
+    if (token == null || token.isEmpty) {
+      yield StreamEvent(type: 'error', content: 'Not signed in.');
+      return;
+    }
+
+    final baseUrl = await AuthStore.loadServerUrl();
+    final uri = Uri.parse('$baseUrl/api/ai/chat/stream');
+
+    final request = http.Request('POST', uri);
+    request.headers['Authorization'] = 'Bearer $token';
+    request.headers['Content-Type'] = 'application/json';
+    request.headers['Accept'] = 'text/event-stream';
+    request.body = jsonEncode({
+      'model': model,
+      'messages': messages,
+      'current_datetime': ?currentDatetime,
+      if (memories.isNotEmpty) 'memories': memories,
+    });
+
+    try {
+      final client = http.Client();
+      final response = await client.send(request).timeout(
+        const Duration(seconds: 120),
+      );
+
+      if (response.statusCode != 200) {
+        final body = await response.stream.transform(utf8.decoder).join();
+        yield StreamEvent(type: 'error', content: body);
+        return;
+      }
+
+      final sseStream = response.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter());
+
+      await for (final line in sseStream) {
+        if (line.startsWith('data:')) {
+          final data = line.substring(5).trim();
+          if (data.isEmpty || data == '[DONE]') continue;
+
+          try {
+            final json = jsonDecode(data) as Map<String, dynamic>;
+            final type = json['type'] as String? ?? 'unknown';
+            final content = json['content'] as String?;
+            final modelId = json['model_id'] as String?;
+            final usage = json['usage'] as Map<String, dynamic>?;
+
+            if (type == 'phase') {
+              yield StreamEvent(
+                type: 'phase',
+                modelId: modelId,
+                content: content,
+              );
+            } else if (type == 'delta') {
+              yield StreamEvent(
+                type: 'delta',
+                content: content,
+              );
+            } else if (type == 'done') {
+              yield StreamEvent(
+                type: 'done',
+                promptTokens: usage?['prompt_tokens'] as int?,
+                completionTokens: usage?['completion_tokens'] as int?,
+                totalTokens: usage?['total_tokens'] as int?,
+              );
+            } else if (type == 'error') {
+              yield StreamEvent(type: 'error', content: content);
+            }
+          } catch (e) {
+            yield StreamEvent(type: 'error', content: 'Failed to parse SSE event: $e');
+          }
+        }
+      }
+    } on SocketException catch (e) {
+      yield StreamEvent(type: 'error', content: 'Connection error: ${e.message}');
+    } on TimeoutException {
+      yield StreamEvent(type: 'error', content: 'Stream timed out.');
+    } catch (e) {
+      yield StreamEvent(type: 'error', content: 'Stream error: $e');
+    }
   }
 
   static Future<Map<String, dynamic>> _request(

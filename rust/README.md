@@ -24,8 +24,22 @@ See `.env.example`.
 - `GET /api/backup/restore` — Returns `{ tasks, progress }` from MongoDB `user_backups`
 - `DELETE /api/backup/clear` — Deletes user's backup from MongoDB `user_backups`
 - `POST /api/ai/chat` — `{ model, messages }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, or openrouter)
+- `POST /api/ai/chat/stream` — `{ model, messages }` → SSE stream with thinking phase and answer
 - `GET /api/admin/provider-models/:provider` — Admin-only live catalog for supported providers; `github` returns HTTP 410 (retired)
 - `GET /api/admin/github-models` — Legacy route; returns HTTP 410
+
+## Streaming Chat
+
+The `/api/ai/chat/stream` endpoint provides a two-phase streaming experience:
+
+1. **Thinking phase** — A configured thinking model provides a concise summary of its reasoning
+2. **Answer phase** — The user-selected model generates the final response
+
+Events are sent as Server-Sent Events (SSE) with the following types:
+- `phase` — Indicates transition between thinking and answer phases
+- `delta` — Contains text chunks for streaming
+- `done` — Indicates completion with usage stats
+- `error` — Reports errors
 
 ## Run
 
