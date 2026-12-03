@@ -52,6 +52,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   UpdateInfo? _pendingUpdate;
   Map<String, int> _prayerCounts = {};
   List<HabitItem> _habits = [];
+
   /// Guards the once-per-morning overdue dialog against a double run
   /// within the same resume (loadTasks + reloadFromStorage both call it).
   bool _overdueReviewRunning = false;
@@ -432,9 +433,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   Future<void> _addAiTasks(List<Task> drafts) async {
     var nextId = await _store.allocateId();
-    final toAdd = drafts
-        .map((d) => Task.fromDraft(d, nextId++))
-        .toList();
+    final toAdd = drafts.map((d) => Task.fromDraft(d, nextId++)).toList();
     setState(() => _tasks.addAll(toAdd));
     await _saveTasks();
     try {
@@ -806,7 +805,10 @@ Review the day honestly and suggest one small step for tomorrow.''';
       body: _currentTab == 1
           ? HabitsPage(arabic: _arabic)
           : _currentTab == 2
-          ? DashboardPageDeferred(arabic: _arabic, addTasksCallback: _addAiTasks)
+          ? DashboardPageDeferred(
+              arabic: _arabic,
+              addTasksCallback: _addAiTasks,
+            )
           : SafeArea(
               bottom: false,
               child: _buildTodayBody(
@@ -857,10 +859,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                         const SizedBox(height: 5),
                         Text(
                           _greeting,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: _ink,
-                          ),
+                          style: const TextStyle(fontSize: 15, color: _ink),
                         ),
                       ],
                     ),
@@ -875,10 +874,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                       onPressed: _openArchive,
                     ),
                     IconButton(
-                      icon: const Icon(
-                        Icons.settings_outlined,
-                        color: _muted,
-                      ),
+                      icon: const Icon(Icons.settings_outlined, color: _muted),
                       onPressed: _openSettings,
                     ),
                     _MilosButton(onTap: _openMilos),
@@ -901,10 +897,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                     'A fresh page, at your own pace.',
                     'يوم جديد، على مهل.',
                   ),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: _muted,
-                  ),
+                  style: const TextStyle(fontSize: 13, color: _muted),
                 ),
                 const SizedBox(height: 22),
               ],
@@ -963,9 +956,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
                                 ),
                               ),
                               GestureDetector(
-                                onTap: () => setState(
-                                  () => _pendingUpdate = null,
-                                ),
+                                onTap: () =>
+                                    setState(() => _pendingUpdate = null),
                                 child: const Icon(
                                   Icons.close_rounded,
                                   size: 16,
@@ -986,12 +978,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
                   onTask: focusTask == null
                       ? null
                       : () => _showTaskDetails(focusTask),
-                  onPrayer: _prayersDone == 5
-                      ? null
-                      : _completeNextPrayer,
-                  onHabit: _nextHabit == null
-                      ? null
-                      : _completeNextHabit,
+                  onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
+                  onHabit: _nextHabit == null ? null : _completeNextHabit,
                 ),
                 const SizedBox(height: 12),
                 _ProgressPanel(
@@ -1066,9 +1054,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
         arabic: _arabic,
         finished: _completed,
         failed: _tasks
-            .where(
-              (task) => _isToday(task.remindAt) && task.failed,
-            )
+            .where((task) => _isToday(task.remindAt) && task.failed)
             .length,
         tomorrowTitle: tomorrowTask?.title,
         onCoach: () => _openEveningCoach(tomorrowTask),
@@ -1111,29 +1097,29 @@ Review the day honestly and suggest one small step for tomorrow.''';
       itemCount: headerWidgets.length + taskRows.length + footerWidgets.length,
       itemBuilder: (context, index) {
         if (index < headerWidgets.length) return headerWidgets[index];
-        final row = taskRows[index - headerWidgets.length];
-        if (row.isHeader) return row.header;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: row.tile,
+        final contentIndex = index - headerWidgets.length;
+        if (contentIndex < taskRows.length) {
+          final row = taskRows[contentIndex];
+          if (row.isHeader) return row.header;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: row.tile,
+              ),
             ),
-          ),
-        );
+          );
+        }
+        return footerWidgets[contentIndex - taskRows.length];
       },
     );
   }
 }
 
 class _ListRow {
-  const _ListRow.header(this.header)
-    : isHeader = true,
-      tile = null;
-  const _ListRow.task(this.tile)
-    : isHeader = false,
-      header = null;
+  const _ListRow.header(this.header) : isHeader = true, tile = null;
+  const _ListRow.task(this.tile) : isHeader = false, header = null;
 
   final bool isHeader;
   final DateSectionHeader? header;
@@ -1217,7 +1203,9 @@ class _NextUpCard extends StatelessWidget {
                     : pendingPrayers.join(_t(', ', '، ')),
               ),
               trailing: Icon(
-                pendingPrayers.isEmpty ? Icons.check_rounded : Icons.add_rounded,
+                pendingPrayers.isEmpty
+                    ? Icons.check_rounded
+                    : Icons.add_rounded,
                 color: _teal,
               ),
             ),

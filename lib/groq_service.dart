@@ -161,6 +161,7 @@ Future<String> groqChat({
   required List<Map<String, String>> messages,
   String? currentDatetime,
   List<String> memories = const [],
+  List<Map<String, dynamic>>? existingTasks,
 }) async {
   try {
     return await ApiClient.aiChat(
@@ -168,6 +169,7 @@ Future<String> groqChat({
       messages: messages,
       currentDatetime: currentDatetime,
       memories: memories,
+      existingTasks: existingTasks,
     );
   } on ApiException catch (e) {
     throw GroqException(e.message);

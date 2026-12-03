@@ -163,6 +163,7 @@ class ApiClient {
     required List<Map<String, String>> messages,
     String? currentDatetime,
     List<String> memories = const [],
+    List<Map<String, dynamic>>? existingTasks,
   }) async {
     final res = await _request(
       'POST',
@@ -172,6 +173,7 @@ class ApiClient {
         'messages': messages,
         'current_datetime': ?currentDatetime,
         if (memories.isNotEmpty) 'memories': memories,
+        'existing_tasks': ?existingTasks,
       },
       timeoutSeconds: 65,
     );
@@ -185,6 +187,7 @@ class ApiClient {
     required List<Map<String, String>> messages,
     String? currentDatetime,
     List<String> memories = const [],
+    List<Map<String, dynamic>>? existingTasks,
   }) async* {
     if (kIsWeb) {
       yield StreamEvent(type: 'error', content: 'Backend sync requires mobile or desktop.');
@@ -209,6 +212,7 @@ class ApiClient {
       'messages': messages,
       'current_datetime': ?currentDatetime,
       if (memories.isNotEmpty) 'memories': memories,
+      'existing_tasks': ?existingTasks,
     });
 
     try {

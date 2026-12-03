@@ -552,6 +552,25 @@ class _ChatViewState extends State<_ChatView> {
     });
   }
 
+  Future<List<Map<String, dynamic>>?> _existingTasksForAi() async {
+    try {
+      final tasks = await TaskStore().load();
+      return tasks
+          .where((task) => !task.done)
+          .map(
+            (task) => <String, dynamic>{
+              'title': task.title,
+              'remindAt': task.remindAt.toIso8601String(),
+              'repeat': task.repeat.name,
+            },
+          )
+          .toList();
+    } catch (_) {
+      // Let the server use its last backup if local storage is unavailable.
+      return null;
+    }
+  }
+
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
@@ -687,16 +706,16 @@ class _ChatViewState extends State<_ChatView> {
 
   Future<Stream<StreamEvent>> _sendChatStream(
     List<Map<String, String>> messages,
-  ) {
-    final memories = _memoryStore.load();
-    return memories.then((mems) {
-      return ApiClient.aiChatStream(
-        model: widget.session.model,
-        messages: messages,
-        currentDatetime: _currentLocalDateTimeString(),
-        memories: mems,
-      );
-    });
+  ) async {
+    final memories = await _memoryStore.load();
+    final existingTasks = await _existingTasksForAi();
+    return ApiClient.aiChatStream(
+      model: widget.session.model,
+      messages: messages,
+      currentDatetime: _currentLocalDateTimeString(),
+      memories: memories,
+      existingTasks: existingTasks,
+    );
   }
 
   List<Map<String, dynamic>>? _extractTasks(String reply) {
@@ -744,7 +763,7 @@ class _ChatViewState extends State<_ChatView> {
     final existing = await taskStore.load();
     int nextId = TaskStore.nextId(existing);
 
-    final tasks = <Task>[];
+    final drafts = <Task>[];
     for (final raw in _pendingTasks!) {
       try {
         final category = TaskCategory.values.firstWhere(
@@ -807,22 +826,30 @@ class _ChatViewState extends State<_ChatView> {
           category: category,
           skillProgress: 0,
         );
-        tasks.add(task);
+        drafts.add(task);
       } catch (_) {
         // Skip malformed tasks silently.
       }
     }
 
+    final tasks = withoutDuplicateTasks(drafts, existing);
+    final duplicateCount = drafts.length - tasks.length;
     if (tasks.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _chatText(
-                widget.arabic,
-                'Could not parse any valid tasks.',
-                'تعذر قراءة المهام.',
-              ),
+              duplicateCount > 0
+                  ? _chatText(
+                      widget.arabic,
+                      'All suggested tasks already exist.',
+                      'جميع المهام المقترحة موجودة بالفعل.',
+                    )
+                  : _chatText(
+                      widget.arabic,
+                      'Could not parse any valid tasks.',
+                      'تعذر قراءة المهام.',
+                    ),
             ),
           ),
         );
@@ -836,7 +863,9 @@ class _ChatViewState extends State<_ChatView> {
     // Let AI know tasks were approved.
     final confirmMsg = ChatMessage(
       role: 'user',
-      content: '[System] User approved the tasks. They have been added.',
+      content:
+          '[System] User approved ${tasks.length} new tasks. They have been added.'
+          '${duplicateCount > 0 ? ' $duplicateCount duplicate tasks were skipped.' : ''}',
       timestamp: DateTime.now(),
     );
     widget.session.messages.add(confirmMsg);
@@ -873,8 +902,10 @@ class _ChatViewState extends State<_ChatView> {
           content: Text(
             _chatText(
               widget.arabic,
-              '${tasks.length} task${tasks.length > 1 ? 's' : ''} added!',
-              'تمت إضافة ${tasks.length} مهمة!',
+              '${tasks.length} task${tasks.length > 1 ? 's' : ''} added!'
+              '${duplicateCount > 0 ? ' $duplicateCount duplicate${duplicateCount > 1 ? 's' : ''} skipped.' : ''}',
+              'تمت إضافة ${tasks.length} مهمة!'
+              '${duplicateCount > 0 ? ' تم تخطي $duplicateCount مهمة مكررة.' : ''}',
             ),
           ),
           backgroundColor: _teal,
@@ -923,11 +954,13 @@ class _ChatViewState extends State<_ChatView> {
 
   Future<String> _sendChat(List<Map<String, String>> messages) async {
     final memories = await _memoryStore.load();
+    final existingTasks = await _existingTasksForAi();
     return groqChat(
       model: widget.session.model,
       messages: messages,
       currentDatetime: _currentLocalDateTimeString(),
       memories: memories,
+      existingTasks: existingTasks,
     );
   }
 

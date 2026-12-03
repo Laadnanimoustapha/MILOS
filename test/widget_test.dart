@@ -104,6 +104,26 @@ void main() {
     expect(find.text('0%'), findsOneWidget);
   });
 
+  test('AI task drafts skip active duplicates by normalized title', () {
+    Task task(int id, String title, {bool done = false}) => Task(
+      id: id,
+      title: title,
+      remindAt: DateTime(2026, 11, 25, 9, 0),
+      remindUntil: DateTime(2026, 11, 25, 10, 0),
+      done: done,
+    );
+    final existing = [task(1, ' Read 10   pages '), task(2, 'Gym', done: true)];
+    final drafts = [
+      task(101, 'read 10 pages'),
+      task(102, 'Gym'),
+      task(103, 'Gym'),
+      task(104, 'Call mom'),
+    ];
+
+    final unique = withoutDuplicateTasks(drafts, existing);
+    expect(unique.map((t) => t.title), ['Gym', 'Call mom']);
+  });
+
   test('Task failed state round-trips and resets on recurrence', () {
     final now = DateTime(2026, 11, 25, 10, 0);
     final task = Task(

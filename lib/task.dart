@@ -8,6 +8,24 @@ enum TaskRepeatUnit { days, weeks, months }
 
 enum TaskCategory { regular, learning }
 
+String _taskTitleKey(String title) =>
+    title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Keeps only drafts whose title is not already active or earlier in the batch.
+List<Task> withoutDuplicateTasks(
+  Iterable<Task> drafts,
+  Iterable<Task> existing,
+) {
+  final titles = existing
+      .where((task) => !task.done)
+      .map((task) => _taskTitleKey(task.title))
+      .toSet();
+  return drafts.where((task) {
+    final key = _taskTitleKey(task.title);
+    return key.isNotEmpty && titles.add(key);
+  }).toList();
+}
+
 class SkillStep {
   const SkillStep({required this.title, required this.date, this.done = false});
 

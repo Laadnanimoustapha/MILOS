@@ -173,6 +173,10 @@ fn default_provider() -> String {
     "groq".into()
 }
 
+fn default_system_prompt() -> String {
+    SYSTEM_PROMPT_TEMPLATE.into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct AiModelEntry {
     id: String,
@@ -195,6 +199,8 @@ struct AiConfigDoc {
     updated_at: Option<BsonDateTime>,
     #[serde(default)]
     thinking_model_id: Option<String>,
+    #[serde(default = "default_system_prompt")]
+    system_prompt: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -222,6 +228,7 @@ fn default_ai_config() -> AiConfigDoc {
         ],
         updated_at: None,
         thinking_model_id: None,
+        system_prompt: default_system_prompt(),
     }
 }
 
@@ -718,6 +725,7 @@ async fn admin_get_models(
         "version": cfg.version,
         "default_model": cfg.default_model,
         "thinking_model_id": cfg.thinking_model_id,
+        "system_prompt": cfg.system_prompt,
         "models": cfg.models,
     })))
 }
@@ -728,6 +736,8 @@ struct SaveModelsRequest {
     models: Vec<AiModelEntry>,
     #[serde(default)]
     thinking_model_id: Option<String>,
+    #[serde(default)]
+    system_prompt: Option<String>,
 }
 
 async fn admin_save_models(
@@ -740,6 +750,12 @@ async fn admin_save_models(
 
     if payload.models.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "At least one model is required".into()));
+    }
+    if payload.system_prompt.as_deref().is_some_and(|prompt| prompt.trim().is_empty()) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "System prompt cannot be empty".into()));
+    }
+    if payload.system_prompt.as_ref().is_some_and(|prompt| prompt.len() > 30_000) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "System prompt must be 30,000 bytes or less".into()));
     }
 
     let thinking_model_id = payload
@@ -760,6 +776,10 @@ async fn admin_save_models(
         .as_millis()
         .to_string();
 
+    let system_prompt = match payload.system_prompt {
+        Some(prompt) => prompt,
+        None => load_ai_config(&state).await.system_prompt,
+    };
     let cfg = AiConfigDoc {
         id: "models".into(),
         version: version.clone(),
@@ -767,6 +787,7 @@ async fn admin_save_models(
         models: payload.models,
         updated_at: Some(BsonDateTime::now()),
         thinking_model_id,
+        system_prompt,
     };
 
     let coll: Collection<AiConfigDoc> = db.collection("ai_config");
@@ -779,7 +800,8 @@ async fn admin_save_models(
             "$set": {
                 "version": &cfg.version,
                 "default_model": &cfg.default_model,
-                            "thinking_model_id": &cfg.thinking_model_id,
+                "thinking_model_id": &cfg.thinking_model_id,
+                "system_prompt": &cfg.system_prompt,
                 "models": bson_models,
                 "updated_at": BsonDateTime::now(),
             }
@@ -793,6 +815,8 @@ async fn admin_save_models(
         "saved": true,
         "version": cfg.version,
         "default_model": cfg.default_model,
+        "thinking_model_id": cfg.thinking_model_id,
+        "system_prompt": cfg.system_prompt,
         "models": cfg.models,
     })))
 }
@@ -1036,6 +1060,8 @@ Personality:
 MEMORY — things you already know about this user (use naturally in conversation):
 REPLACE_MEMORY
 
+REPLACE_EXISTING_TASKS
+
 IMPORTANT RULES:
 1. Converse naturally and warmly in the user's language. Ask clarifying questions if something is unclear (date, time, priority, etc.).
 2. Do not attempt to invoke any external tools, function calls, or tool schemas. You must ALWAYS respond directly with text and the designated JSON blocks below.
@@ -1064,6 +1090,71 @@ IMPORTANT RULES:
     <<MEMORY>>The user prefers morning workouts<<END_MEMORY>>
     Only add a memory block when you learn something genuinely new and useful. Do NOT repeat facts already in the MEMORY section above. Do NOT add trivial or one-off things."#;
 
+async fn existing_tasks_for_chat(
+    state: &AppState,
+    user_id: &str,
+    provided: Option<&[Value]>,
+) -> Vec<Value> {
+    if let Some(tasks) = provided {
+        return tasks.to_vec();
+    }
+    let Some(db) = &state.db else {
+        return Vec::new();
+    };
+    let backups: Collection<BackupDoc> = db.collection("user_backups");
+    backups
+        .find_one(doc! { "_id": user_id })
+        .await
+        .ok()
+        .flatten()
+        .map(|backup| backup.tasks)
+        .unwrap_or_default()
+}
+
+fn build_system_prompt(
+    template: &str,
+    memory_section: &str,
+    current_datetime: &str,
+    existing_tasks: &[Value],
+) -> String {
+    let task_summaries: Vec<Value> = existing_tasks
+        .iter()
+        .filter(|task| task["done"].as_bool() != Some(true))
+        .filter_map(|task| {
+            let title = task["title"].as_str()?.trim();
+            if title.is_empty() {
+                return None;
+            }
+            Some(json!({
+                "title": title,
+                "remindAt": task["remindAt"].as_str().unwrap_or(""),
+                "repeat": task["repeat"].as_str().unwrap_or("none"),
+            }))
+        })
+        .collect();
+    let tasks_json = if task_summaries.is_empty() {
+        "(no active tasks)".into()
+    } else {
+        serde_json::to_string(&task_summaries).unwrap_or_else(|_| "[]".into())
+    };
+    let task_context = format!(
+        "EXISTING TASKS — the user's current active tasks:\n{tasks_json}\nDUPLICATE RULE: Before outputting TASKS_JSON, compare every new title with this list. Never create a task whose title already exists, ignoring letter case and extra whitespace, and never repeat a title within the same TASKS_JSON block. If it already exists, do not include it in the JSON; tell the user it already exists and ask whether they meant a different task."
+    );
+    let template = if template.trim().is_empty() {
+        SYSTEM_PROMPT_TEMPLATE
+    } else {
+        template
+    };
+    let prompt = template
+        .replace("REPLACE_MEMORY", memory_section)
+        .replace("REPLACE_CURRENT_DATETIME", current_datetime);
+    if prompt.contains("REPLACE_EXISTING_TASKS") {
+        prompt.replace("REPLACE_EXISTING_TASKS", &task_context)
+    } else {
+        format!("{prompt}\n\n{task_context}")
+    }
+}
+
 #[derive(Deserialize)]
 struct AiChatRequest {
     model: String,
@@ -1072,6 +1163,8 @@ struct AiChatRequest {
     current_datetime: Option<String>,
     #[serde(default)]
     memories: Vec<String>,
+    #[serde(default)]
+    existing_tasks: Option<Vec<Value>>,
 }
 
 async fn ai_chat(
@@ -1119,9 +1212,18 @@ async fn ai_chat(
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("unknown");
-    let system_prompt = SYSTEM_PROMPT_TEMPLATE
-        .replace("REPLACE_MEMORY", &memory_section)
-        .replace("REPLACE_CURRENT_DATETIME", current_dt);
+    let existing_tasks = existing_tasks_for_chat(
+        &state,
+        &auth.user_id,
+        payload.existing_tasks.as_deref(),
+    )
+    .await;
+    let system_prompt = build_system_prompt(
+        &cfg.system_prompt,
+        &memory_section,
+        current_dt,
+        &existing_tasks,
+    );
 
     let mut full_messages = Vec::with_capacity(payload.messages.len() + 1);
     full_messages.push(json!({ "role": "system", "content": system_prompt }));
@@ -1559,6 +1661,8 @@ struct AiChatStreamRequest {
     current_datetime: Option<String>,
     #[serde(default)]
     memories: Vec<String>,
+    #[serde(default)]
+    existing_tasks: Option<Vec<Value>>,
 }
 
 /// SSE event format for streaming chat responses
@@ -1646,9 +1750,18 @@ async fn ai_chat_stream(
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("unknown");
-    let system_prompt = SYSTEM_PROMPT_TEMPLATE
-        .replace("REPLACE_MEMORY", &memory_section)
-        .replace("REPLACE_CURRENT_DATETIME", current_dt);
+    let existing_tasks = existing_tasks_for_chat(
+        &state,
+        &auth.user_id,
+        payload.existing_tasks.as_deref(),
+    )
+    .await;
+    let system_prompt = build_system_prompt(
+        &cfg.system_prompt,
+        &memory_section,
+        current_dt,
+        &existing_tasks,
+    );
 
     // Prepare full messages with system prompt
     let mut full_messages = Vec::with_capacity(payload.messages.len() + 1);
@@ -1953,4 +2066,32 @@ async fn ai_chat_stream(
     };
 
     Ok(Sse::new(stream).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_prompt_receives_active_task_context_and_duplicate_rule() {
+        let tasks = vec![
+            json!({"title":"Read 10 pages","remindAt":"2026-12-04T09:00:00","repeat":"daily"}),
+            json!({"title":"Finished task","done":true}),
+        ];
+        let prompt = build_system_prompt(
+            "Memory: REPLACE_MEMORY\nNow: REPLACE_CURRENT_DATETIME\nREPLACE_EXISTING_TASKS",
+            "- Prefers mornings",
+            "2026-12-03T20:00:00",
+            &tasks,
+        );
+
+        assert!(prompt.contains("Prefers mornings"));
+        assert!(prompt.contains("2026-12-03T20:00:00"));
+        assert!(prompt.contains("Read 10 pages"));
+        assert!(!prompt.contains("Finished task"));
+        assert!(prompt.contains("DUPLICATE RULE"));
+
+        let appended = build_system_prompt("Custom instructions", "", "unknown", &tasks);
+        assert!(appended.starts_with("Custom instructions\n\nEXISTING TASKS"));
+    }
 }

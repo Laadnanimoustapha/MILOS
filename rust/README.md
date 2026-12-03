@@ -23,8 +23,9 @@ See `.env.example`.
 - `POST /api/backup/sync` — Upserts `{ tasks, progress }` in MongoDB `user_backups`
 - `GET /api/backup/restore` — Returns `{ tasks, progress }` from MongoDB `user_backups`
 - `DELETE /api/backup/clear` — Deletes user's backup from MongoDB `user_backups`
-- `POST /api/ai/chat` — `{ model, messages }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, or openrouter)
-- `POST /api/ai/chat/stream` — `{ model, messages }` → SSE stream with thinking phase and answer
+- `POST /api/ai/chat` — `{ model, messages, existing_tasks }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, or openrouter). The app sends compact active task summaries; older clients fall back to the user's server backup.
+- `POST /api/ai/chat/stream` — `{ model, messages, existing_tasks }` → SSE stream with thinking phase and answer. Both chat modes share the configured system prompt and duplicate-task rules.
+- `GET /api/admin/models` / `PUT /api/admin/models` — Admin-only model, thinking-model, and system-prompt configuration. The editable prompt supports `REPLACE_MEMORY`, `REPLACE_CURRENT_DATETIME`, and `REPLACE_EXISTING_TASKS` placeholders.
 - `GET /api/admin/provider-models/:provider` — Admin-only live catalog for supported providers; `github` returns HTTP 410 (retired)
 - `GET /api/admin/github-models` — Legacy route; returns HTTP 410
 
