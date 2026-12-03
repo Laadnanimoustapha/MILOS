@@ -41,6 +41,40 @@ String _stripMarkdown(String text) {
       .trim();
 }
 
+String _stripLiveSpecialBlocks(String reply) {
+  var visible = reply
+      .replaceAll(
+        RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true),
+        '',
+      )
+      .replaceAll(RegExp(r'<<MEMORY>>.*?<<END_MEMORY>>', dotAll: true), '')
+      .trim();
+  const markers = <String>[
+    '<<TASKS_JSON>>',
+    '<<END_TASKS_JSON>>',
+    '<<MEMORY>>',
+    '<<END_MEMORY>>',
+  ];
+
+  var earliest = visible.length;
+  for (final marker in markers) {
+    final index = visible.indexOf(marker);
+    if (index >= 0 && index < earliest) earliest = index;
+  }
+  if (earliest < visible.length) {
+    visible = visible.substring(0, earliest).trim();
+  }
+
+  final suffixStart = visible.lastIndexOf('<<');
+  if (suffixStart >= 0) {
+    final suffix = visible.substring(suffixStart);
+    if (markers.any((marker) => marker.startsWith(suffix))) {
+      visible = visible.substring(0, suffixStart).trim();
+    }
+  }
+  return visible;
+}
+
 const _teal = Color(0xFF4CAF9E);
 const _ink = Color(0xFF253533);
 const _muted = Color(0xFF82908D);
@@ -480,6 +514,8 @@ class _ChatViewState extends State<_ChatView> {
   // Streaming state
   String thinkingContent = '';
   String answerContent = '';
+  DateTime? _thinkingStartedAt;
+  int? _thinkingDurationSeconds;
 
   // Pending tasks parsed from AI response waiting for user approval.
   List<Map<String, dynamic>>? _pendingTasks;
@@ -527,6 +563,8 @@ class _ChatViewState extends State<_ChatView> {
       _pendingTasks = null;
       thinkingContent = '';
       answerContent = '';
+      _thinkingStartedAt = null;
+      _thinkingDurationSeconds = null;
     });
 
     final userMsg = ChatMessage(
@@ -555,8 +593,17 @@ class _ChatViewState extends State<_ChatView> {
             currentPhase = event.content ?? '';
             if (currentPhase == 'thinking') {
               thinkingContent = '';
+              _thinkingStartedAt = DateTime.now();
+              _thinkingDurationSeconds = null;
             } else if (currentPhase == 'answer') {
               answerContent = '';
+              if (_thinkingStartedAt != null &&
+                  _thinkingDurationSeconds == null) {
+                final elapsed = DateTime.now().difference(_thinkingStartedAt!);
+                _thinkingDurationSeconds = elapsed.inSeconds < 1
+                    ? 1
+                    : elapsed.inSeconds;
+              }
             }
           });
         } else if (event.type == 'delta') {
@@ -903,7 +950,13 @@ class _ChatViewState extends State<_ChatView> {
                     horizontal: 16,
                     vertical: 12,
                   ),
-                  itemCount: messages.length + (_sending ? 1 : 0),
+                  itemCount:
+                      messages.length +
+                      (_sending &&
+                              thinkingContent.isEmpty &&
+                              answerContent.isEmpty
+                          ? 1
+                          : 0),
                   itemBuilder: (context, index) {
                     if (index == messages.length) {
                       return const _TypingIndicator();
@@ -926,17 +979,13 @@ class _ChatViewState extends State<_ChatView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (thinkingContent.isNotEmpty)
-                  _PhaseBubble(
-                    phase: 'thinking',
+                  _ThoughtDisclosure(
                     content: thinkingContent,
                     arabic: widget.arabic,
+                    durationSeconds: _thinkingDurationSeconds,
                   ),
                 if (answerContent.isNotEmpty)
-                  _PhaseBubble(
-                    phase: 'answer',
-                    content: answerContent,
-                    arabic: widget.arabic,
-                  ),
+                  _StreamingAnswer(content: answerContent),
               ],
             ),
           ),
@@ -974,61 +1023,164 @@ class _ChatViewState extends State<_ChatView> {
 }
 
 // ---------------------------------------------------------------------------
-// Phase bubble for thinking / answer display
+// Expandable thinking summary + live answer
 // ---------------------------------------------------------------------------
-class _PhaseBubble extends StatelessWidget {
-  const _PhaseBubble({
-    required this.phase,
+class _ThoughtDisclosure extends StatefulWidget {
+  const _ThoughtDisclosure({
     required this.content,
     required this.arabic,
+    required this.durationSeconds,
   });
 
-  final String phase;
   final String content;
   final bool arabic;
+  final int? durationSeconds;
+
+  @override
+  State<_ThoughtDisclosure> createState() => _ThoughtDisclosureState();
+}
+
+class _ThoughtDisclosureState extends State<_ThoughtDisclosure> {
+  bool _expanded = true;
+
+  String get _headerLabel {
+    final duration = widget.durationSeconds;
+    if (duration == null) {
+      return widget.arabic ? 'يفكر…' : 'Thinking…';
+    }
+    if (widget.arabic) {
+      return duration == 1
+          ? 'فكر لمدة ثانية واحدة'
+          : 'فكر لمدة $duration ثوانٍ';
+    }
+    return duration == 1
+        ? 'Thought for 1 second'
+        : 'Thought for $duration seconds';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isThinking = phase == 'thinking';
-    final color = isThinking ? Colors.purple : _teal;
-    final bgColor = isThinking
-        ? Colors.purple.withValues(alpha: 0.1)
-        : _teal.withValues(alpha: 0.1);
-    final label = isThinking
-        ? (arabic ? 'التفكير' : 'Thinking')
-        : (arabic ? 'الإجابة' : 'Answer');
+    final actionLabel = widget.arabic
+        ? (_expanded ? 'إخفاء ملخص التفكير' : 'إظهار ملخص التفكير')
+        : (_expanded ? 'Hide thought summary' : 'Show thought summary');
+    const accent = Color(0xFF7C6AA0);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Semantics(
+      button: true,
+      toggled: _expanded,
+      label: actionLabel,
+      child: InkWell(
+        onTap: () => setState(() => _expanded = !_expanded),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                isThinking ? Icons.psychology : Icons.reply,
-                size: 16,
-                color: color,
+              Row(
+                children: [
+                  const Icon(
+                    Icons.psychology_outlined,
+                    size: 16,
+                    color: accent,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      _headerLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _muted,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    _expanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: _muted,
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+              AnimatedCrossFade(
+                firstChild: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 7, left: 23),
+                  padding: const EdgeInsets.only(left: 9),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: Color(0x337C6AA0), width: 2),
+                    ),
+                  ),
+                  child: Text(
+                    _stripMarkdown(_stripLiveSpecialBlocks(widget.content)),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: _ink,
+                      height: 1.45,
+                    ),
+                  ),
                 ),
+                secondChild: const SizedBox(width: double.infinity),
+                crossFadeState: _expanded
+                    ? CrossFadeState.showFirst
+                    : CrossFadeState.showSecond,
+                duration: const Duration(milliseconds: 180),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(content, style: const TextStyle(fontSize: 14, height: 1.5)),
+        ),
+      ),
+    );
+  }
+}
+
+class _StreamingAnswer extends StatelessWidget {
+  const _StreamingAnswer({required this.content});
+
+  final String content;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _stripMarkdown(_stripLiveSpecialBlocks(content));
+    if (visible.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipOval(
+            child: Image.asset(
+              'assets/images/milos_logo.webp',
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(18),
+                  bottomLeft: Radius.circular(4),
+                  bottomRight: Radius.circular(18),
+                ),
+                border: Border.all(color: const Color(0xFFE9EFED)),
+              ),
+              child: Text(
+                visible,
+                style: const TextStyle(fontSize: 14, color: _ink, height: 1.45),
+              ),
+            ),
+          ),
         ],
       ),
     );
