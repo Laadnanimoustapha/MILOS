@@ -18,6 +18,7 @@ import 'package:milos/main.dart';
 import 'package:milos/sync_service.dart';
 import 'package:milos/task.dart';
 import 'package:milos/task_store.dart';
+import 'package:milos/chat_store.dart';
 
 void main() {
   setUp(() {
@@ -26,19 +27,56 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('shows login screen with email & password and no create account screen', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({'milos.language.v1': 'en'});
-    await tester.pumpWidget(const MilosApp());
-    await tester.pumpAndSettle();
+  test('ChatMessage thought fields round-trip and stay out of API context', () {
+    final message = ChatMessage(
+      role: 'assistant',
+      content: 'Use the smallest next step.',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1735689600000),
+      thoughtSummary: 'Compared the available task steps.',
+      thoughtElapsedSeconds: 3,
+    );
 
-    expect(find.text('Sign in'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
-    expect(find.text('Password'), findsOneWidget);
-    expect(find.textContaining('Create account'), findsNothing);
-    expect(find.textContaining('Sign up'), findsNothing);
+    final restored = ChatMessage.fromJson(message.toJson());
+    expect(restored.role, 'assistant');
+    expect(restored.content, 'Use the smallest next step.');
+    expect(restored.thoughtSummary, 'Compared the available task steps.');
+    expect(restored.thoughtElapsedSeconds, 3);
+    expect(message.toApiMap(), {
+      'role': 'assistant',
+      'content': 'Use the smallest next step.',
+    });
   });
 
-  testWidgets('selects Arabic on first launch and can change it in settings', (WidgetTester tester) async {
+  test('ChatMessage legacy JSON without thought fields remains compatible', () {
+    final legacy = ChatMessage.fromJson({
+      'role': 'assistant',
+      'content': 'A saved legacy answer',
+      'ts': 1735689600000,
+    });
+
+    expect(legacy.thoughtSummary, isNull);
+    expect(legacy.thoughtElapsedSeconds, isNull);
+    expect(legacy.toApiMap().containsKey('thoughtSummary'), isFalse);
+  });
+
+  testWidgets(
+    'shows login screen with email & password and no create account screen',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'milos.language.v1': 'en'});
+      await tester.pumpWidget(const MilosApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.textContaining('Create account'), findsNothing);
+      expect(find.textContaining('Sign up'), findsNothing);
+    },
+  );
+
+  testWidgets('selects Arabic on first launch and can change it in settings', (
+    WidgetTester tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       'milos.auth.token': 'test-jwt',
       'milos.auth.email': 'me@example.com',
@@ -115,70 +153,91 @@ void main() {
     expect(totals['Asr'], 0);
   });
 
-  test('SyncService.restoreIfLocalEmpty does not overwrite non-empty local tasks', () async {
-    SharedPreferences.setMockInitialValues({
-      'milos.auth.token': 'test-jwt',
-      'milos.auth.email': 'me@example.com',
-    });
-    final now = DateTime(2026, 11, 26, 9, 0);
-    await TaskStore().save([
-      Task(id: 1, title: 'Local task', remindAt: now, remindUntil: now.add(const Duration(hours: 1))),
-    ]);
-    final restored = await SyncService.restoreIfLocalEmpty();
-    expect(restored, isFalse);
-  });
+  test(
+    'SyncService.restoreIfLocalEmpty does not overwrite non-empty local tasks',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'milos.auth.token': 'test-jwt',
+        'milos.auth.email': 'me@example.com',
+      });
+      final now = DateTime(2026, 11, 26, 9, 0);
+      await TaskStore().save([
+        Task(
+          id: 1,
+          title: 'Local task',
+          remindAt: now,
+          remindUntil: now.add(const Duration(hours: 1)),
+        ),
+      ]);
+      final restored = await SyncService.restoreIfLocalEmpty();
+      expect(restored, isFalse);
+    },
+  );
 
-  test('Reminder density: normal and necessary tasks produce only start and end', () async {
-    final base = DateTime(2026, 11, 25, 10, 0);
-    final now = base.subtract(const Duration(minutes: 5)); // now is before start
-    final normal = Task(
-      id: 1,
-      title: 'Normal',
-      remindAt: base,
-      remindUntil: base.add(const Duration(hours: 2)),
-      importance: TaskImportance.normal,
-      scheduleMode: TaskScheduleMode.range,
-    );
-    final necessary = Task(
-      id: 2,
-      title: 'Necessary',
-      remindAt: base,
-      remindUntil: base.add(const Duration(hours: 2)),
-      importance: TaskImportance.necessary,
-      scheduleMode: TaskScheduleMode.range,
-    );
-    final superNecessary = Task(
-      id: 3,
-      title: 'Super',
-      remindAt: base,
-      remindUntil: base.add(const Duration(hours: 2)),
-      importance: TaskImportance.superNecessary,
-      superReminderIntervalMinutes: 15,
-      scheduleMode: TaskScheduleMode.range,
-    );
-    final fixed = Task(
-      id: 4,
-      title: 'Fixed',
-      remindAt: base,
-      remindUntil: base,
-      importance: TaskImportance.normal,
-      scheduleMode: TaskScheduleMode.fixed,
-    );
+  test(
+    'Reminder density: normal and necessary tasks produce only start and end',
+    () async {
+      final base = DateTime(2026, 11, 25, 10, 0);
+      final now = base.subtract(
+        const Duration(minutes: 5),
+      ); // now is before start
+      final normal = Task(
+        id: 1,
+        title: 'Normal',
+        remindAt: base,
+        remindUntil: base.add(const Duration(hours: 2)),
+        importance: TaskImportance.normal,
+        scheduleMode: TaskScheduleMode.range,
+      );
+      final necessary = Task(
+        id: 2,
+        title: 'Necessary',
+        remindAt: base,
+        remindUntil: base.add(const Duration(hours: 2)),
+        importance: TaskImportance.necessary,
+        scheduleMode: TaskScheduleMode.range,
+      );
+      final superNecessary = Task(
+        id: 3,
+        title: 'Super',
+        remindAt: base,
+        remindUntil: base.add(const Duration(hours: 2)),
+        importance: TaskImportance.superNecessary,
+        superReminderIntervalMinutes: 15,
+        scheduleMode: TaskScheduleMode.range,
+      );
+      final fixed = Task(
+        id: 4,
+        title: 'Fixed',
+        remindAt: base,
+        remindUntil: base,
+        importance: TaskImportance.normal,
+        scheduleMode: TaskScheduleMode.fixed,
+      );
 
-    final service = ReminderService.instance;
-    final normalTimes = service.upcomingReminders(normal, now, limit: 60);
-    final necessaryTimes = service.upcomingReminders(necessary, now, limit: 60);
-    final superTimes = service.upcomingReminders(superNecessary, now, limit: 60);
-    final fixedTimes = service.upcomingReminders(fixed, now, limit: 60);
+      final service = ReminderService.instance;
+      final normalTimes = service.upcomingReminders(normal, now, limit: 60);
+      final necessaryTimes = service.upcomingReminders(
+        necessary,
+        now,
+        limit: 60,
+      );
+      final superTimes = service.upcomingReminders(
+        superNecessary,
+        now,
+        limit: 60,
+      );
+      final fixedTimes = service.upcomingReminders(fixed, now, limit: 60);
 
-    // Normal and necessary: start + end = 2
-    expect(normalTimes.length, 2);
-    expect(necessaryTimes.length, 2);
-    // Super necessary with 15-min interval over 2 hours: 1 start + 8 intervals + 1 end = 10 (capped at 2h window)
-    expect(superTimes.length, greaterThan(2));
-    // Fixed: single notification
-    expect(fixedTimes.length, 1);
-  });
+      // Normal and necessary: start + end = 2
+      expect(normalTimes.length, 2);
+      expect(necessaryTimes.length, 2);
+      // Super necessary with 15-min interval over 2 hours: 1 start + 8 intervals + 1 end = 10 (capped at 2h window)
+      expect(superTimes.length, greaterThan(2));
+      // Fixed: single notification
+      expect(fixedTimes.length, 1);
+    },
+  );
 
   test('Task copyWith supports title change and reminder reschedule', () {
     final original = Task(

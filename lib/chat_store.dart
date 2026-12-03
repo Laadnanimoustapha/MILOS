@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------------------
@@ -8,25 +9,43 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ChatMessage {
   const ChatMessage({
-    required this.role,  // 'user' | 'assistant'
+    required this.role, // 'user' | 'assistant'
     required this.content,
     required this.timestamp,
+    this.thoughtSummary,
+    this.thoughtElapsedSeconds,
   });
 
   final String role;
   final String content;
   final DateTime timestamp;
+  final String? thoughtSummary;
+  final int? thoughtElapsedSeconds;
 
-  Map<String, dynamic> toJson() => {
-    'role': role,
-    'content': content,
-    'ts': timestamp.millisecondsSinceEpoch,
-  };
+  Map<String, dynamic> toJson() {
+    final json = <String, dynamic>{
+      'role': role,
+      'content': content,
+      'ts': timestamp.millisecondsSinceEpoch,
+    };
+    if (thoughtSummary != null) {
+      json['thoughtSummary'] = thoughtSummary;
+    }
+    if (thoughtElapsedSeconds != null) {
+      json['thoughtElapsedSeconds'] = thoughtElapsedSeconds;
+    }
+    return json;
+  }
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
     role: j['role'] as String,
     content: j['content'] as String,
     timestamp: DateTime.fromMillisecondsSinceEpoch(j['ts'] as int),
+    thoughtSummary:
+        j['thoughtSummary'] as String? ?? j['thought_summary'] as String?,
+    thoughtElapsedSeconds:
+        j['thoughtElapsedSeconds'] as int? ??
+        j['thought_elapsed_seconds'] as int?,
   );
 
   /// Groq API-compatible map (only role + content).
@@ -98,6 +117,7 @@ class ChatStore {
     await saveSessions(sessions);
   }
 
-  int nextId(List<ChatSession> sessions) =>
-      sessions.isEmpty ? 1 : sessions.map((s) => s.id).reduce((a, b) => a > b ? a : b) + 1;
+  int nextId(List<ChatSession> sessions) => sessions.isEmpty
+      ? 1
+      : sessions.map((s) => s.id).reduce((a, b) => a > b ? a : b) + 1;
 }

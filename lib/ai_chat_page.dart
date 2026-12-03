@@ -615,10 +615,15 @@ class _ChatViewState extends State<_ChatView> {
           }
           _scrollToBottom();
         } else if (event.type == 'done') {
-          // Extract and persist any new memory facts before stripping tags.
-          final reply = answerContent.isNotEmpty
-              ? answerContent
-              : thinkingContent;
+          if (_thinkingStartedAt != null && _thinkingDurationSeconds == null) {
+            final elapsed = DateTime.now().difference(_thinkingStartedAt!);
+            _thinkingDurationSeconds = elapsed.inSeconds < 1
+                ? 1
+                : elapsed.inSeconds;
+          }
+
+          // Task and memory processing must use the answer, never the thought.
+          final reply = answerContent;
           _extractAndSaveMemories(reply);
 
           // Strip both JSON and memory blocks from stored/displayed reply.
@@ -641,13 +646,23 @@ class _ChatViewState extends State<_ChatView> {
                 ? '(tasks generated below)'
                 : cleanReply,
             timestamp: DateTime.now(),
+            thoughtSummary: thinkingContent.trim().isEmpty
+                ? null
+                : thinkingContent.trim(),
+            thoughtElapsedSeconds: thinkingContent.trim().isEmpty
+                ? null
+                : (_thinkingDurationSeconds ??
+                      (_thinkingStartedAt == null ? null : 1)),
           );
-          widget.session.messages.add(assistantMsg);
+          if (!mounted) break;
+          setState(() {
+            widget.session.messages.add(assistantMsg);
+            _sending = false;
+            thinkingContent = '';
+            answerContent = '';
+            if (extracted != null) _pendingTasks = extracted;
+          });
           widget.onMessageAdded();
-
-          if (extracted != null && mounted) {
-            setState(() => _pendingTasks = extracted);
-          }
         } else if (event.type == 'error') {
           throw GroqException(event.content ?? 'Unknown streaming error');
         }
@@ -964,7 +979,10 @@ class _ChatViewState extends State<_ChatView> {
                     final msg = messages[index];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _MessageBubble(message: msg),
+                      child: _MessageBubble(
+                        message: msg,
+                        arabic: widget.arabic,
+                      ),
                     );
                   },
                 ),
@@ -983,6 +1001,7 @@ class _ChatViewState extends State<_ChatView> {
                     content: thinkingContent,
                     arabic: widget.arabic,
                     durationSeconds: _thinkingDurationSeconds,
+                    initialExpanded: true,
                   ),
                 if (answerContent.isNotEmpty)
                   _StreamingAnswer(content: answerContent),
@@ -1027,21 +1046,24 @@ class _ChatViewState extends State<_ChatView> {
 // ---------------------------------------------------------------------------
 class _ThoughtDisclosure extends StatefulWidget {
   const _ThoughtDisclosure({
+    super.key,
     required this.content,
     required this.arabic,
     required this.durationSeconds,
+    this.initialExpanded = false,
   });
 
   final String content;
   final bool arabic;
   final int? durationSeconds;
+  final bool initialExpanded;
 
   @override
   State<_ThoughtDisclosure> createState() => _ThoughtDisclosureState();
 }
 
 class _ThoughtDisclosureState extends State<_ThoughtDisclosure> {
-  bool _expanded = true;
+  late bool _expanded = widget.initialExpanded;
 
   String get _headerLabel {
     final duration = widget.durationSeconds;
@@ -1191,12 +1213,15 @@ class _StreamingAnswer extends StatelessWidget {
 // Message bubble
 // ---------------------------------------------------------------------------
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.message});
+  const _MessageBubble({required this.message, required this.arabic});
   final ChatMessage message;
+  final bool arabic;
 
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == 'user';
+    final thought = message.thoughtSummary?.trim();
+    final hasThought = !isUser && thought != null && thought.isNotEmpty;
     return Row(
       mainAxisAlignment: isUser
           ? MainAxisAlignment.end
@@ -1215,43 +1240,65 @@ class _MessageBubble extends StatelessWidget {
           const SizedBox(width: 8),
         ],
         Flexible(
-          child: GestureDetector(
-            onLongPress: () {
-              Clipboard.setData(ClipboardData(text: message.content));
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isUser ? _teal : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(18),
-                  topRight: const Radius.circular(18),
-                  bottomLeft: Radius.circular(isUser ? 18 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 18),
+          child: Column(
+            crossAxisAlignment: isUser
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasThought)
+                _ThoughtDisclosure(
+                  key: ValueKey(
+                    'thought-${message.timestamp.millisecondsSinceEpoch}',
+                  ),
+                  content: thought,
+                  arabic: arabic,
+                  durationSeconds: message.thoughtElapsedSeconds,
+                  initialExpanded: true,
                 ),
-                border: isUser
-                    ? null
-                    : Border.all(color: const Color(0xFFE9EFED)),
+              if (hasThought) const SizedBox(height: 6),
+              GestureDetector(
+                onLongPress: () {
+                  Clipboard.setData(ClipboardData(text: message.content));
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isUser ? _teal : Colors.white,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(18),
+                      topRight: const Radius.circular(18),
+                      bottomLeft: Radius.circular(isUser ? 18 : 4),
+                      bottomRight: Radius.circular(isUser ? 4 : 18),
+                    ),
+                    border: isUser
+                        ? null
+                        : Border.all(color: const Color(0xFFE9EFED)),
+                  ),
+                  child: Text(
+                    _stripMarkdown(
+                      message.content
+                          .replaceAll(
+                            RegExp(
+                              r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>',
+                              dotAll: true,
+                            ),
+                            '',
+                          )
+                          .trim(),
+                    ),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: isUser ? Colors.white : _ink,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
               ),
-              child: Text(
-                _stripMarkdown(
-                  message.content
-                      .replaceAll(
-                        RegExp(
-                          r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>',
-                          dotAll: true,
-                        ),
-                        '',
-                      )
-                      .trim(),
-                ),
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isUser ? Colors.white : _ink,
-                  height: 1.45,
-                ),
-              ),
-            ),
+            ],
           ),
         ),
         if (isUser) ...[
