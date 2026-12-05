@@ -1,11 +1,11 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Manages data for personal lifestyle habits:
 /// 1. Daily 5 Prayers (Fajr, Dhuhr, Asr, Maghrib, Isha)
 /// 2. User-defined custom streaks (e.g. No Smoking, Cold Showers, Workout)
 /// 3. Custom habits with daily check-ins
-/// 4. Daily lifestyle notes / reflections
 class HabitStore {
   static const _keyPrayers = 'milos.habits.prayers';
   static const _keyCustomStreaks = 'milos.habits.custom_streaks.v2';
@@ -73,9 +73,8 @@ class HabitStore {
   }
 
   /// Loads daily prayer counts for the last [days] days (oldest first).
-  static Future<List<MapEntry<DateTime, Map<String, int>>>> loadRecentPrayerHistory({
-    int days = 7,
-  }) async {
+  static Future<List<MapEntry<DateTime, Map<String, int>>>>
+  loadRecentPrayerHistory({int days = 7}) async {
     final prefs = await SharedPreferences.getInstance();
     final now = DateTime.now();
     return List.generate(days, (i) {
@@ -137,7 +136,9 @@ class HabitStore {
     }
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list.map((e) => StreakTracker.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => StreakTracker.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -151,14 +152,20 @@ class HabitStore {
     );
   }
 
-  static Future<void> addCustomStreak(String titleEn, String titleAr, [DateTime? startDate]) async {
+  static Future<void> addCustomStreak(
+    String titleEn,
+    String titleAr, [
+    DateTime? startDate,
+  ]) async {
     final streaks = await loadCustomStreaks();
-    streaks.add(StreakTracker(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      titleEn: titleEn,
-      titleAr: titleAr,
-      startDate: startDate ?? DateTime.now(),
-    ));
+    streaks.add(
+      StreakTracker(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        titleEn: titleEn,
+        titleAr: titleAr,
+        startDate: startDate ?? DateTime.now(),
+      ),
+    );
     await saveCustomStreaks(streaks);
   }
 
@@ -184,14 +191,28 @@ class HabitStore {
     if (raw == null) {
       // Default initial habits
       return [
-        HabitItem(id: 'read', titleEn: 'Reading Quran / Book', titleAr: 'قراءة القرآن / كتاب'),
-        HabitItem(id: 'workout', titleEn: 'Exercise / Walk', titleAr: 'رياضة / مشي'),
-        HabitItem(id: 'water', titleEn: 'Drink 2L Water', titleAr: 'شرب ليترين ماء'),
+        HabitItem(
+          id: 'read',
+          titleEn: 'Reading Quran / Book',
+          titleAr: 'قراءة القرآن / كتاب',
+        ),
+        HabitItem(
+          id: 'workout',
+          titleEn: 'Exercise / Walk',
+          titleAr: 'رياضة / مشي',
+        ),
+        HabitItem(
+          id: 'water',
+          titleEn: 'Drink 2L Water',
+          titleAr: 'شرب ليترين ماء',
+        ),
       ];
     }
     try {
       final list = jsonDecode(raw) as List<dynamic>;
-      return list.map((e) => HabitItem.fromJson(e as Map<String, dynamic>)).toList();
+      return list
+          .map((e) => HabitItem.fromJson(e as Map<String, dynamic>))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -222,7 +243,8 @@ class HabitStore {
     var streak = 0;
     var checkDate = DateTime.now();
     while (true) {
-      final ck = '${checkDate.year.toString().padLeft(4, '0')}-'
+      final ck =
+          '${checkDate.year.toString().padLeft(4, '0')}-'
           '${checkDate.month.toString().padLeft(2, '0')}-'
           '${checkDate.day.toString().padLeft(2, '0')}';
       if (history[ck] == true) {
@@ -239,11 +261,13 @@ class HabitStore {
 
   static Future<void> addCustomHabit(String titleEn, String titleAr) async {
     final habits = await loadCustomHabits();
-    habits.add(HabitItem(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      titleEn: titleEn,
-      titleAr: titleAr,
-    ));
+    habits.add(
+      HabitItem(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        titleEn: titleEn,
+        titleAr: titleAr,
+      ),
+    );
     await saveCustomHabits(habits);
   }
 
@@ -253,37 +277,8 @@ class HabitStore {
     await saveCustomHabits(habits);
   }
 
-  // ─── Lifestyle Notes / Reflections ───────────────────────────────────────
-  static Future<List<HabitNote>> loadNotes() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyNotes);
-    if (raw == null) return [];
-    try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list.map((e) => HabitNote.fromJson(e as Map<String, dynamic>)).toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  static Future<void> addNote(String text) async {
-    final notes = await loadNotes();
-    notes.insert(0, HabitNote(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      text: text,
-      date: DateTime.now(),
-    ));
-    // Keep max 50 notes to save space
-    if (notes.length > 50) notes.removeRange(50, notes.length);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyNotes, jsonEncode(notes.map((n) => n.toJson()).toList()));
-  }
-
-  static Future<void> deleteNote(String id) async {
-    final notes = await loadNotes();
-    notes.removeWhere((n) => n.id == id);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyNotes, jsonEncode(notes.map((n) => n.toJson()).toList()));
+  static Future<void> deleteLegacyNotes() async {
+    await (await SharedPreferences.getInstance()).remove(_keyNotes);
   }
 }
 
@@ -304,10 +299,7 @@ class HabitItem {
 
   bool isDoneToday() => history[HabitStore.todayKey()] == true;
 
-  HabitItem copyWith({
-    int? streak,
-    Map<String, bool>? history,
-  }) => HabitItem(
+  HabitItem copyWith({int? streak, Map<String, bool>? history}) => HabitItem(
     id: id,
     titleEn: titleEn,
     titleAr: titleAr,
@@ -328,33 +320,11 @@ class HabitItem {
     titleEn: json['titleEn'] as String? ?? '',
     titleAr: json['titleAr'] as String? ?? '',
     streak: json['streak'] as int? ?? 0,
-    history: (json['history'] as Map<String, dynamic>?)?.map(
-      (k, v) => MapEntry(k, v as bool),
-    ) ?? {},
-  );
-}
-
-class HabitNote {
-  const HabitNote({
-    required this.id,
-    required this.text,
-    required this.date,
-  });
-
-  final String id;
-  final String text;
-  final DateTime date;
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'text': text,
-    'date': date.toIso8601String(),
-  };
-
-  factory HabitNote.fromJson(Map<String, dynamic> json) => HabitNote(
-    id: json['id'] as String,
-    text: json['text'] as String,
-    date: DateTime.parse(json['date'] as String),
+    history:
+        (json['history'] as Map<String, dynamic>?)?.map(
+          (k, v) => MapEntry(k, v as bool),
+        ) ??
+        {},
   );
 }
 
@@ -401,7 +371,8 @@ class StreakTracker {
     'titleEn': titleEn,
     'titleAr': titleAr,
     'startDate': startDate.toIso8601String(),
-    if (lastResetDate != null) 'lastResetDate': lastResetDate!.toIso8601String(),
+    if (lastResetDate != null)
+      'lastResetDate': lastResetDate!.toIso8601String(),
   };
 
   factory StreakTracker.fromJson(Map<String, dynamic> json) => StreakTracker(

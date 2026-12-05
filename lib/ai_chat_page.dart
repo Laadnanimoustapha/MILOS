@@ -4,10 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'chat_actions.dart';
 import 'chat_store.dart';
 import 'groq_service.dart';
 import 'memory_page.dart';
 import 'memory_store.dart';
+import 'reminder_service.dart';
 import 'sync_service.dart';
 import 'task.dart';
 import 'task_store.dart';
@@ -22,23 +24,33 @@ import 'auth_service.dart';
 // No package needed — a few RegExp replacements cover the common cases.
 // ---------------------------------------------------------------------------
 String _stripMarkdown(String text) {
-  return text
+  var cleaned = text
       // Remove heading markers (# ## ### at line start)
       .replaceAll(RegExp(r'^#{1,6}\s+', multiLine: true), '')
       // Remove bold/italic: ***text***, **text**, *text*, ___text___, __text__, _text_
-      .replaceAll(RegExp(r'\*{1,3}([^*\n]+)\*{1,3}'), r'$1')
-      .replaceAll(RegExp(r'_{1,3}([^_\n]+)_{1,3}'), r'$1')
-      // Remove inline code backticks: `code`
-      .replaceAll(RegExp(r'`([^`\n]+)`'), r'$1')
-      // Remove strikethrough: ~~text~~
-      .replaceAll(RegExp(r'~~([^~\n]+)~~'), r'$1')
       // Remove blockquote markers (> at line start)
       .replaceAll(RegExp(r'^>\s+', multiLine: true), '')
       // Remove horizontal rules
       .replaceAll(RegExp(r'^[-*_]{3,}\s*$', multiLine: true), '')
       // Clean up any remaining isolated * or _ not part of words
       .replaceAll(RegExp(r'(?<!\w)\*+(?!\w)'), '')
-      .trim();
+      .replaceAll(RegExp(r'(?<!\w)_+(?!\w)'), '');
+
+  cleaned = cleaned
+      .replaceAllMapped(
+        RegExp(r'\*{1,3}([^*\n]+)\*{1,3}'),
+        (match) => match.group(1)!,
+      )
+      .replaceAllMapped(
+        RegExp(r'_{1,3}([^_\n]+)_{1,3}'),
+        (match) => match.group(1)!,
+      )
+      .replaceAllMapped(RegExp(r'`([^`\n]+)`'), (match) => match.group(1)!)
+      .replaceAllMapped(RegExp(r'~~([^~\n]+)~~'), (match) => match.group(1)!);
+
+  // Some providers leaked RegExp-style $1 output in plain-text replies.
+  cleaned = cleaned.replaceAll(RegExp(r'(?<![\w$])\$1(?![\w$])'), '');
+  return cleaned.replaceAll(RegExp(r'[ \t]+\n'), '\n').trim();
 }
 
 String _stripLiveSpecialBlocks(String reply) {
@@ -48,12 +60,21 @@ String _stripLiveSpecialBlocks(String reply) {
         '',
       )
       .replaceAll(RegExp(r'<<MEMORY>>.*?<<END_MEMORY>>', dotAll: true), '')
+      .replaceAll(RegExp(r'<<FORGET>>.*?<<END_FORGET>>', dotAll: true), '')
+      .replaceAll(
+        RegExp(r'<<ACTIONS_JSON>>.*?<<END_ACTIONS_JSON>>', dotAll: true),
+        '',
+      )
       .trim();
   const markers = <String>[
     '<<TASKS_JSON>>',
     '<<END_TASKS_JSON>>',
     '<<MEMORY>>',
     '<<END_MEMORY>>',
+    '<<FORGET>>',
+    '<<END_FORGET>>',
+    '<<ACTIONS_JSON>>',
+    '<<END_ACTIONS_JSON>>',
   ];
 
   var earliest = visible.length;
@@ -81,6 +102,47 @@ const _muted = Color(0xFF82908D);
 const _paper = Color(0xFFF5F8F7);
 String _chatText(bool arabic, String english, String arabicText) =>
     arabic ? arabicText : english;
+
+Widget buildChatMessageScrollView({
+  required ScrollController controller,
+  required List<ChatMessage> messages,
+  required bool sending,
+  required String thinking,
+  required String answer,
+  required bool arabic,
+  required Widget empty,
+  int? thinkingDurationSeconds,
+}) => ListView.builder(
+  controller: controller,
+  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  itemCount: messages.isEmpty ? 1 : messages.length + (sending ? 1 : 0),
+  itemBuilder: (context, index) {
+    if (messages.isEmpty && !sending) return empty;
+    if (index == messages.length || (messages.isEmpty && sending)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (thinking.isEmpty && answer.isEmpty) const _TypingIndicator(),
+          if (thinking.isNotEmpty)
+            _ThoughtDisclosure(
+              key: const ValueKey('live-thinking'),
+              content: thinking,
+              arabic: arabic,
+              durationSeconds: thinkingDurationSeconds,
+              initialExpanded: true,
+            ),
+          if (answer.isNotEmpty) _StreamingAnswer(content: answer),
+        ],
+      );
+    }
+    final message = messages[index];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _MessageBubble(message: message, arabic: arabic),
+    );
+  },
+);
 
 // ---------------------------------------------------------------------------
 // System prompt is managed on the MILOS Rust server.
@@ -519,6 +581,7 @@ class _ChatViewState extends State<_ChatView> {
 
   // Pending tasks parsed from AI response waiting for user approval.
   List<Map<String, dynamic>>? _pendingTasks;
+  Map<int, String> _pendingDeletions = const {};
 
   @override
   void initState() {
@@ -540,12 +603,16 @@ class _ChatViewState extends State<_ChatView> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
+  void _scrollToBottom({bool streaming = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
+      if (!_scroll.hasClients) return;
+      final extent = _scroll.position.maxScrollExtent;
+      if (streaming) {
+        _scroll.jumpTo(extent);
+      } else {
         _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
+          extent,
+          duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
         );
       }
@@ -555,16 +622,7 @@ class _ChatViewState extends State<_ChatView> {
   Future<List<Map<String, dynamic>>?> _existingTasksForAi() async {
     try {
       final tasks = await TaskStore().load();
-      return tasks
-          .where((task) => !task.done)
-          .map(
-            (task) => <String, dynamic>{
-              'title': task.title,
-              'remindAt': task.remindAt.toIso8601String(),
-              'repeat': task.repeat.name,
-            },
-          )
-          .toList();
+      return tasks.map((task) => task.toJson()).toList();
     } catch (_) {
       // Let the server use its last backup if local storage is unavailable.
       return null;
@@ -580,6 +638,7 @@ class _ChatViewState extends State<_ChatView> {
       _sending = true;
       _error = null;
       _pendingTasks = null;
+      _pendingDeletions = const {};
       thinkingContent = '';
       answerContent = '';
       _thinkingStartedAt = null;
@@ -632,7 +691,7 @@ class _ChatViewState extends State<_ChatView> {
           } else if (currentPhase == 'answer') {
             setState(() => answerContent += delta);
           }
-          _scrollToBottom();
+          _scrollToBottom(streaming: true);
         } else if (event.type == 'done') {
           if (_thinkingStartedAt != null && _thinkingDurationSeconds == null) {
             final elapsed = DateTime.now().difference(_thinkingStartedAt!);
@@ -643,13 +702,15 @@ class _ChatViewState extends State<_ChatView> {
 
           // Task and memory processing must use the answer, never the thought.
           final reply = answerContent;
-          _extractAndSaveMemories(reply);
+          await _extractAndSaveMemories(reply);
+          final actions = parseChatTaskActions(reply);
+          await _processChatActions(actions);
 
-          // Strip both JSON and memory blocks from stored/displayed reply.
+          // Strip structured blocks from stored/displayed reply.
           final cleanReply = _stripSpecialBlocks(reply);
           final extracted = _extractTasks(reply);
 
-          if (cleanReply.isEmpty && extracted == null) {
+          if (cleanReply.isEmpty && extracted == null && actions.isEmpty) {
             throw GroqException(
               _chatText(
                 widget.arabic,
@@ -662,7 +723,9 @@ class _ChatViewState extends State<_ChatView> {
           final assistantMsg = ChatMessage(
             role: 'assistant',
             content: cleanReply.isEmpty
-                ? '(tasks generated below)'
+                ? (extracted != null
+                      ? '(tasks generated below)'
+                      : '(task actions processed)')
                 : cleanReply,
             timestamp: DateTime.now(),
             thoughtSummary: thinkingContent.trim().isEmpty
@@ -736,25 +799,113 @@ class _ChatViewState extends State<_ChatView> {
 
   /// Strips all special blocks (TASKS_JSON and MEMORY) from the reply so the
   /// bubble only shows clean human-readable text.
-  String _stripSpecialBlocks(String reply) {
-    return reply
-        .replaceAll(
-          RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true),
-          '',
-        )
-        .replaceAll(RegExp(r'<<MEMORY>>.*?<<END_MEMORY>>', dotAll: true), '')
-        .trim();
-  }
+  String _stripSpecialBlocks(String reply) => stripChatMemoryBlocks(
+    stripChatActionBlocks(
+      reply.replaceAll(
+        RegExp(r'<<TASKS_JSON>>.*?<<END_TASKS_JSON>>', dotAll: true),
+        '',
+      ),
+    ),
+  );
 
-  /// Finds all `<<MEMORY>>...<<END_MEMORY>>` blocks in the reply and saves them.
-  void _extractAndSaveMemories(String reply) {
+  Future<void> _extractAndSaveMemories(String reply) async {
+    var changed = false;
     final pattern = RegExp(r'<<MEMORY>>([\s\S]*?)<<END_MEMORY>>');
     for (final match in pattern.allMatches(reply)) {
       final fact = match.group(1)?.trim();
       if (fact != null && fact.isNotEmpty) {
-        _memoryStore.add(fact).then((_) => SyncService.syncNow());
+        final before = await _memoryStore.load();
+        final after = await _memoryStore.add(fact);
+        changed = changed || after.length != before.length;
       }
     }
+    final forgetPattern = RegExp(r'<<FORGET>>([\s\S]*?)<<END_FORGET>>');
+    for (final match in forgetPattern.allMatches(reply)) {
+      final fact = match.group(1)?.trim();
+      if (fact != null && fact.isNotEmpty) {
+        changed = (await _memoryStore.forget(fact)) > 0 || changed;
+      }
+    }
+    if (changed) SyncService.syncNow();
+  }
+
+  Future<void> _processChatActions(List<ChatTaskAction> actions) async {
+    if (actions.isEmpty) return;
+    final store = TaskStore();
+    final tasks = await store.load();
+    final results = <String>[];
+    final deletions = <int, String>{};
+    var changed = false;
+    for (final action in actions) {
+      final index = tasks.indexWhere((task) => task.id == action.id);
+      if (index == -1) {
+        results.add('Task ${action.id} was not found; no change made.');
+        continue;
+      }
+      final task = tasks[index];
+      switch (action.type) {
+        case ChatTaskActionType.inspect:
+          results.add('Inspected task ${task.id}: ${task.toJson()}');
+        case ChatTaskActionType.update:
+          try {
+            tasks[index] = applyChatTaskUpdate(task, action.changes);
+            changed = true;
+            results.add('Updated task ${task.id}: ${tasks[index].title}.');
+          } on FormatException catch (error) {
+            results.add(
+              'Rejected update for task ${task.id}: ${error.message}',
+            );
+          }
+        case ChatTaskActionType.delete:
+          deletions[task.id] = task.title;
+      }
+    }
+    if (changed) {
+      await store.save(tasks);
+      await ReminderService.instance.refresh(tasks);
+      SyncService.syncNow();
+    }
+    if (deletions.isNotEmpty && mounted) {
+      setState(() => _pendingDeletions = deletions);
+    }
+    if (results.isNotEmpty) {
+      widget.session.messages.add(
+        ChatMessage(
+          role: 'user',
+          content: '[System] Validated action results:\n${results.join('\n')}',
+          timestamp: DateTime.now(),
+        ),
+      );
+      widget.onMessageAdded();
+    }
+  }
+
+  Future<void> _resolveDeletions(bool confirmed) async {
+    final pending = _pendingDeletions;
+    setState(() => _pendingDeletions = const {});
+    final store = TaskStore();
+    final tasks = await store.load();
+    final result = StringBuffer();
+    if (confirmed) {
+      for (final id in pending.keys) {
+        await SyncService.recordTaskDeletion(id);
+      }
+      tasks.removeWhere((task) => pending.containsKey(task.id));
+      await store.save(tasks);
+      await ReminderService.instance.refresh(tasks);
+      SyncService.syncNow();
+      result.write('User confirmed deletion of: ${pending.values.join(', ')}.');
+    } else {
+      result.write('User cancelled deletion; no tasks were deleted.');
+    }
+    widget.session.messages.add(
+      ChatMessage(
+        role: 'user',
+        content: '[System] $result',
+        timestamp: DateTime.now(),
+      ),
+    );
+    widget.onMessageAdded();
   }
 
   Future<void> _approveTasks() async {
@@ -877,7 +1028,7 @@ class _ChatViewState extends State<_ChatView> {
     setState(() => _sending = true);
     try {
       final reply = await _sendChat(apiMessages);
-      _extractAndSaveMemories(reply);
+      await _extractAndSaveMemories(reply);
       final cleanReply = _stripSpecialBlocks(reply);
       if (cleanReply.isNotEmpty) {
         widget.session.messages.add(
@@ -903,9 +1054,9 @@ class _ChatViewState extends State<_ChatView> {
             _chatText(
               widget.arabic,
               '${tasks.length} task${tasks.length > 1 ? 's' : ''} added!'
-              '${duplicateCount > 0 ? ' $duplicateCount duplicate${duplicateCount > 1 ? 's' : ''} skipped.' : ''}',
+                  '${duplicateCount > 0 ? ' $duplicateCount duplicate${duplicateCount > 1 ? 's' : ''} skipped.' : ''}',
               'تمت إضافة ${tasks.length} مهمة!'
-              '${duplicateCount > 0 ? ' تم تخطي $duplicateCount مهمة مكررة.' : ''}',
+                  '${duplicateCount > 0 ? ' تم تخطي $duplicateCount مهمة مكررة.' : ''}',
             ),
           ),
           backgroundColor: _teal,
@@ -932,7 +1083,7 @@ class _ChatViewState extends State<_ChatView> {
     setState(() => _sending = true);
     try {
       final reply = await _sendChat(apiMessages);
-      _extractAndSaveMemories(reply);
+      await _extractAndSaveMemories(reply);
       final cleanReply = _stripSpecialBlocks(reply);
       if (cleanReply.isNotEmpty) {
         widget.session.messages.add(
@@ -982,65 +1133,25 @@ class _ChatViewState extends State<_ChatView> {
 
     return Column(
       children: [
-        // Message list.
+        // History and both live phases share one bottom-anchored scroll region.
         Expanded(
-          child: messages.isEmpty
-              ? _EmptyChat(
-                  arabic: widget.arabic,
-                  onSuggestionTap: (s) {
-                    _controller.text = s;
-                    _send();
-                  },
-                )
-              : ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  itemCount:
-                      messages.length +
-                      (_sending &&
-                              thinkingContent.isEmpty &&
-                              answerContent.isEmpty
-                          ? 1
-                          : 0),
-                  itemBuilder: (context, index) {
-                    if (index == messages.length) {
-                      return const _TypingIndicator();
-                    }
-                    final msg = messages[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _MessageBubble(
-                        message: msg,
-                        arabic: widget.arabic,
-                      ),
-                    );
-                  },
-                ),
-        ),
-
-        // Thinking / Answer phases.
-        if (_sending &&
-            (thinkingContent.isNotEmpty || answerContent.isNotEmpty))
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (thinkingContent.isNotEmpty)
-                  _ThoughtDisclosure(
-                    content: thinkingContent,
-                    arabic: widget.arabic,
-                    durationSeconds: _thinkingDurationSeconds,
-                    initialExpanded: true,
-                  ),
-                if (answerContent.isNotEmpty)
-                  _StreamingAnswer(content: answerContent),
-              ],
+          child: buildChatMessageScrollView(
+            controller: _scroll,
+            messages: messages,
+            sending: _sending,
+            thinking: thinkingContent,
+            answer: answerContent,
+            arabic: widget.arabic,
+            thinkingDurationSeconds: _thinkingDurationSeconds,
+            empty: _EmptyChat(
+              arabic: widget.arabic,
+              onSuggestionTap: (s) {
+                _controller.text = s;
+                _send();
+              },
             ),
           ),
+        ),
 
         // Pending task approval panel.
         if (_pendingTasks != null)
@@ -1049,6 +1160,45 @@ class _ChatViewState extends State<_ChatView> {
             onApprove: _approveTasks,
             onReject: _rejectTasks,
             arabic: widget.arabic,
+          ),
+
+        if (_pendingDeletions.isNotEmpty)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF1ED),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _chatText(widget.arabic, 'Confirm deletion', 'تأكيد الحذف'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(_pendingDeletions.values.join(', ')),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => _resolveDeletions(false),
+                      child: Text(_chatText(widget.arabic, 'Cancel', 'إلغاء')),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFC36E36),
+                      ),
+                      onPressed: () => _resolveDeletions(true),
+                      child: Text(_chatText(widget.arabic, 'Delete', 'حذف')),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
 
         // Error.

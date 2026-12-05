@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_service.dart';
+import 'daily_report_service.dart';
 import 'memory_page.dart';
 import 'sync_service.dart';
 import 'update_service.dart';
@@ -15,7 +16,11 @@ class AppLanguageStore {
 
   static Future<AppLanguage?> load() async {
     final value = (await SharedPreferences.getInstance()).getString(_key);
-    return value == 'ar' ? AppLanguage.arabic : value == 'en' ? AppLanguage.english : null;
+    return value == 'ar'
+        ? AppLanguage.arabic
+        : value == 'en'
+        ? AppLanguage.english
+        : null;
   }
 
   static Future<void> save(AppLanguage language) async {
@@ -35,17 +40,37 @@ class LanguageChoicePage extends StatelessWidget {
     body: Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.translate_rounded, size: 56, color: Color(0xFF4CAF9E)),
-          const SizedBox(height: 20),
-          const Text('Choose your language', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          const Text('اختر لغتك', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 28),
-          FilledButton(onPressed: () => onSelected(AppLanguage.english), child: const Text('English')),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: () => onSelected(AppLanguage.arabic), child: const Text('العربية')),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.translate_rounded,
+              size: 56,
+              color: Color(0xFF4CAF9E),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Choose your language',
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'اختر لغتك',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 28),
+            FilledButton(
+              onPressed: () => onSelected(AppLanguage.english),
+              child: const Text('English'),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () => onSelected(AppLanguage.arabic),
+              child: const Text('العربية'),
+            ),
+          ],
+        ),
       ),
     ),
   );
@@ -69,7 +94,8 @@ class LanguageSettingsPage extends StatefulWidget {
 }
 
 class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
-  String _t(String en, String ar) => widget.selected == AppLanguage.arabic ? ar : en;
+  String _t(String en, String ar) =>
+      widget.selected == AppLanguage.arabic ? ar : en;
 
   UpdateInfo? _updateInfo;
   bool _checking = false;
@@ -77,6 +103,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
   bool _clearing = false;
   String? _email;
   String _serverUrl = AuthStore.defaultServerUrl;
+  bool _dailyReportEnabled = false;
+  TimeOfDay _dailyReportTime = const TimeOfDay(hour: 20, minute: 0);
+  bool _syncing = false;
 
   @override
   void initState() {
@@ -87,10 +116,17 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
   Future<void> _loadAccountInfo() async {
     final session = await AuthStore.loadSession();
     final url = await AuthStore.loadServerUrl();
+    final report = await DailyReportService.loadSettings();
+    final parts = (report['time'] as String).split(':');
     if (mounted) {
       setState(() {
         _email = session.email;
         _serverUrl = url;
+        _dailyReportEnabled = report['enabled'] == true;
+        _dailyReportTime = TimeOfDay(
+          hour: int.parse(parts[0]),
+          minute: int.parse(parts[1]),
+        );
       });
     }
   }
@@ -127,6 +163,53 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
     }
   }
 
+  Future<void> _saveDailyReport(bool enabled, TimeOfDay time) async {
+    final value =
+        '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    await DailyReportService.saveSettings(enabled: enabled, time: value);
+    if (mounted) {
+      setState(() {
+        _dailyReportEnabled = enabled;
+        _dailyReportTime = time;
+      });
+    }
+  }
+
+  Future<void> _pickDailyReportTime() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _dailyReportTime,
+    );
+    if (time != null) await _saveDailyReport(_dailyReportEnabled, time);
+  }
+
+  Future<void> _syncNow() async {
+    setState(() => _syncing = true);
+    final synced = await SyncService.synchronize();
+    final reports = synced
+        ? await DailyReportService.fetchAndInsertReports()
+        : 0;
+    final reportError = DailyReportService.lastError;
+    if (mounted) {
+      setState(() => _syncing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            synced && reportError == null
+                ? _t(
+                    'Sync complete. $reports new daily reports.',
+                    'اكتملت المزامنة. $reports تقارير يومية جديدة.',
+                  )
+                : _t(
+                    'Sync/report fetch failed: ${SyncService.lastError ?? reportError}',
+                    'فشلت المزامنة أو جلب التقرير: ${SyncService.lastError ?? reportError}',
+                  ),
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _confirmClearData() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -144,7 +227,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
             child: Text(_t('Cancel', 'إلغاء')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE74C3C)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE74C3C),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t('Clear my data', 'مسح بياناتي')),
           ),
@@ -159,7 +244,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
       widget.onDataCleared?.call();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_t('All data cleared.', 'تم مسح جميع البيانات.'))),
+          SnackBar(
+            content: Text(_t('All data cleared.', 'تم مسح جميع البيانات.')),
+          ),
         );
       }
     } catch (e) {
@@ -168,7 +255,10 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
           SnackBar(
             backgroundColor: const Color(0xFFE74C3C),
             content: Text(
-              _t('Could not clear server data: $e', 'تعذر مسح بيانات الخادم: $e'),
+              _t(
+                'Could not clear server data: $e',
+                'تعذر مسح بيانات الخادم: $e',
+              ),
             ),
           ),
         );
@@ -186,9 +276,17 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
   }
 
   Future<void> _checkUpdate() async {
-    setState(() { _checking = true; _checkedOnce = true; });
+    setState(() {
+      _checking = true;
+      _checkedOnce = true;
+    });
     final info = await UpdateService.checkNow();
-    if (mounted) setState(() { _updateInfo = info; _checking = false; });
+    if (mounted) {
+      setState(() {
+        _updateInfo = info;
+        _checking = false;
+      });
+    }
   }
 
   void _openUrl(String url) {
@@ -196,7 +294,15 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
     // On other platforms show a selectable text dialog
     if (Platform.isAndroid) {
       try {
-        Process.run('am', ['start', '--user', '0', '-a', 'android.intent.action.VIEW', '-d', url]);
+        Process.run('am', [
+          'start',
+          '--user',
+          '0',
+          '-a',
+          'android.intent.action.VIEW',
+          '-d',
+          url,
+        ]);
         return;
       } catch (_) {}
     }
@@ -228,229 +334,338 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
         onChanged: (value) {
           if (value != null) widget.onSelected(value);
         },
-        child: ListView(children: [
-          ListTile(
-            title: Text(_t('Language', 'اللغة')),
-            subtitle: Text(_t('English', 'العربية')),
-          ),
-          const RadioListTile(value: AppLanguage.english, title: Text('English')),
-          const RadioListTile(value: AppLanguage.arabic, title: Text('العربية')),
-          const Divider(height: 32),
-          ListTile(
-            leading: const Icon(Icons.psychology_outlined, color: teal),
-            title: Text(
-              _t("Milos's Memory", 'ذاكرة ميلوس'),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+        child: ListView(
+          children: [
+            ListTile(
+              title: Text(_t('Language', 'اللغة')),
+              subtitle: Text(_t('English', 'العربية')),
             ),
-            subtitle: Text(
-              _t(
-                'View and manage what Milos remembers about you',
-                'عرض وتعديل ما يتذكره المساعد الذكي عنك',
+            const RadioListTile(
+              value: AppLanguage.english,
+              title: Text('English'),
+            ),
+            const RadioListTile(
+              value: AppLanguage.arabic,
+              title: Text('العربية'),
+            ),
+            const Divider(height: 32),
+            ListTile(
+              leading: const Icon(Icons.psychology_outlined, color: teal),
+              title: Text(
+                _t("Milos's Memory", 'ذاكرة ميلوس'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(
+                _t(
+                  'View and manage what Milos remembers about you',
+                  'عرض وتعديل ما يتذكره المساعد الذكي عنك',
+                ),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MemoryPage(
+                      arabic: widget.selected == AppLanguage.arabic,
+                    ),
+                  ),
+                );
+              },
+            ),
+            SwitchListTile(
+              title: Text(_t('Scheduled daily report', 'تقرير يومي مجدول')),
+              subtitle: Text(
+                _t(
+                  'Creates a summary of tasks, habits, prayers, streaks, and practical observations.',
+                  'ينشئ ملخصاً عن المهام والعادات والصلوات والسلاسل والملاحظات العملية.',
+                ),
+              ),
+              value: _dailyReportEnabled,
+              onChanged: (value) => _saveDailyReport(value, _dailyReportTime),
+            ),
+            ListTile(
+              leading: const Icon(Icons.schedule_rounded, color: teal),
+              title: Text(_t('Report time', 'وقت التقرير')),
+              subtitle: Text(_dailyReportTime.format(context)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _pickDailyReportTime,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                _t(
+                  'The report is generated after this time, with up to 15 minutes of Vercel jitter. Open MILOS and use Sync now to fetch it as a new chat; retry later if delayed.',
+                  'يتم إنشاء التقرير بعد هذا الوقت مع احتمال تأخير 15 دقيقة من Vercel. افتح MILOS واستخدم «مزامنة الآن» لجلبه كمحادثة جديدة، وأعد المحاولة إذا تأخر.',
+                ),
+                style: const TextStyle(fontSize: 12, color: muted),
               ),
             ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => MemoryPage(arabic: widget.selected == AppLanguage.arabic),
-                ),
-              );
-            },
-          ),
-          const Divider(height: 32),
-          // ─── App Update Section ───────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _t('App Update', 'تحديث التطبيق'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                    color: muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded, size: 16, color: muted),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${_t("Current version", "الإصدار الحالي")}: v${UpdateService.currentVersion}',
-                      style: const TextStyle(fontSize: 13, color: ink),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _checking ? null : _checkUpdate,
-                    icon: _checking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.system_update_rounded, size: 18),
-                    label: Text(_t('Check for Updates', 'البحث عن تحديث')),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: teal,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            const Divider(height: 32),
+            // ─── App Update Section ───────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _t('App Update', 'تحديث التطبيق'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: muted,
                     ),
                   ),
-                ),
-                if (_checkedOnce && !_checking) ...[
-                  const SizedBox(height: 10),
-                  if (_updateInfo == null)
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_rounded, size: 16, color: teal),
-                        const SizedBox(width: 6),
-                        Text(
-                          _t('You\'re up to date ✓', 'أنت على أحدث إصدار ✓'),
-                          style: const TextStyle(fontSize: 13, color: teal, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF4EC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE07A30).withValues(alpha: 0.4)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: muted,
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(width: 6),
+                      Text(
+                        '${_t("Current version", "الإصدار الحالي")}: v${UpdateService.currentVersion}',
+                        style: const TextStyle(fontSize: 13, color: ink),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _checking ? null : _checkUpdate,
+                      icon: _checking
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.system_update_rounded, size: 18),
+                      label: Text(_t('Check for Updates', 'البحث عن تحديث')),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: teal,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_checkedOnce && !_checking) ...[
+                    const SizedBox(height: 10),
+                    if (_updateInfo == null)
+                      Row(
                         children: [
-                          Text(
-                            '${_t("New version available", "إصدار جديد متاح")}: v${_updateInfo!.version}',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFFC36E36),
-                            ),
+                          const Icon(
+                            Icons.check_circle_rounded,
+                            size: 16,
+                            color: teal,
                           ),
-                          if (_updateInfo!.releaseNotes.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              _updateInfo!.releaseNotes.length > 200
-                                  ? '${_updateInfo!.releaseNotes.substring(0, 200)}…'
-                                  : _updateInfo!.releaseNotes,
-                              style: const TextStyle(fontSize: 12, color: ink),
-                            ),
-                          ],
-                          const SizedBox(height: 10),
-                          GestureDetector(
-                            onTap: () => _openUrl(_updateInfo!.downloadUrl),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE07A30),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.download_rounded, size: 16, color: Colors.white),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _t('Download APK', 'تنزيل APK'),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _t('You\'re up to date ✓', 'أنت على أحدث إصدار ✓'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: teal,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF4EC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFE07A30)
+                                .withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${_t("New version available", "إصدار جديد متاح")}: v${_updateInfo!.version}',
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFC36E36),
+                              ),
+                            ),
+                            if (_updateInfo!.releaseNotes.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                _updateInfo!.releaseNotes.length > 200
+                                    ? '${_updateInfo!.releaseNotes.substring(0, 200)}…'
+                                    : _updateInfo!.releaseNotes,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: ink,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            GestureDetector(
+                              onTap: () => _openUrl(_updateInfo!.downloadUrl),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE07A30),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.download_rounded,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _t('Download APK', 'تنزيل APK'),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 8),
+                ],
+              ),
+            ),
+            const Divider(height: 32),
+            // ─── Account & Data Section ───────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _t('Account & Backup', 'الحساب والنسخ الاحتياطي'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_email != null)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.person_outline_rounded,
+                        color: teal,
+                      ),
+                      title: Text(
+                        _email!,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                      subtitle: Text(_t('Signed in', 'مسجل الدخول')),
+                      trailing: TextButton(
+                        onPressed: _signOut,
+                        child: Text(_t('Sign out', 'خروج')),
                       ),
                     ),
-                ],
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-          const Divider(height: 32),
-          // ─── Account & Data Section ───────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _t('Account & Backup', 'الحساب والنسخ الاحتياطي'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.1,
-                    color: muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (_email != null)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.person_outline_rounded, color: teal),
-                    title: Text(_email!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink)),
-                    subtitle: Text(_t('Signed in', 'مسجل الدخول')),
-                    trailing: TextButton(
-                      onPressed: _signOut,
-                      child: Text(_t('Sign out', 'خروج')),
+                    leading: const Icon(Icons.dns_outlined, color: muted),
+                    title: Text(_t('Server URL', 'رابط الخادم')),
+                    subtitle: Text(
+                      _serverUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.edit_outlined, size: 18),
+                    onTap: _editServerUrl,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _syncing ? null : _syncNow,
+                      icon: _syncing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync_rounded),
+                      label: Text(_t('Sync now', 'مزامنة الآن')),
                     ),
                   ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.dns_outlined, color: muted),
-                  title: Text(_t('Server URL', 'رابط الخادم')),
-                  subtitle: Text(_serverUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.edit_outlined, size: 18),
-                  onTap: _editServerUrl,
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: _clearing ? null : _confirmClearData,
-                    icon: _clearing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Color(0xFFE74C3C),
-                            ),
-                          )
-                        : const Icon(Icons.delete_forever_rounded, color: Color(0xFFE74C3C)),
-                    label: Text(
-                      _t('Clear my data', 'مسح بياناتي'),
-                      style: const TextStyle(
-                        color: Color(0xFFE74C3C),
-                        fontWeight: FontWeight.w700,
+                  if (SyncService.lastError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        SyncService.lastError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFE74C3C),
+                        ),
                       ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFFAD2CE)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _clearing ? null : _confirmClearData,
+                      icon: _clearing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFFE74C3C),
+                              ),
+                            )
+                          : const Icon(
+                              Icons.delete_forever_rounded,
+                              color: Color(0xFFE74C3C),
+                            ),
+                      label: Text(
+                        _t('Clear my data', 'مسح بياناتي'),
+                        style: const TextStyle(
+                          color: Color(0xFFE74C3C),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFFAD2CE)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
 }
-

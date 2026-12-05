@@ -37,11 +37,14 @@ class TaskStore {
   /// caller already holds the authoritative up-to-date list (the common case
   /// in the UI, which mutates its own copy).
   Future<void> save(List<Task> tasks) async {
-    final value = jsonEncode(tasks.map((task) => task.toJson()).toList());
+    final stored = tasks
+        .map((task) => task.updatedAt == null ? task.copyWith() : task)
+        .toList();
+    final value = jsonEncode(stored.map((task) => task.toJson()).toList());
     await _preferences.setString(_key, value);
     await _preferences.setString(_backupKey, value);
     // Keep the high-water mark above every id ever written.
-    final maxId = tasks.isEmpty ? 0 : tasks.map((t) => t.id).reduce(max);
+    final maxId = stored.isEmpty ? 0 : stored.map((t) => t.id).reduce(max);
     if (maxId > (await _preferences.getInt(_maxIdKey) ?? 0)) {
       await _preferences.setInt(_maxIdKey, maxId);
     }
@@ -70,7 +73,10 @@ class TaskStore {
   /// collide with stale scheduled notifications.
   Future<int> allocateId() async {
     final tasks = await load();
-    final next = max(nextId(tasks), (await _preferences.getInt(_maxIdKey) ?? 0) + 1);
+    final next = max(
+      nextId(tasks),
+      (await _preferences.getInt(_maxIdKey) ?? 0) + 1,
+    );
     await _preferences.setInt(_maxIdKey, next);
     return next;
   }

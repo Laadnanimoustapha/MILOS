@@ -190,6 +190,70 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
 
   String _t(String en, String ar) => widget.arabic ? ar : en;
 
+  Future<void> _editPlan() async {
+    final controller = TextEditingController(text: _task.steps.join('\n'));
+    final plan = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('Edit learning plan', 'تعديل خطة التعلم')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 10,
+          decoration: InputDecoration(
+            hintText: _t('One step per line', 'اكتب كل خطوة في سطر'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controller.text
+                  .split('\n')
+                  .map((line) => line.trim())
+                  .where((line) => line.isNotEmpty)
+                  .toList(),
+            ),
+            child: Text(_t('Save', 'حفظ')),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (plan == null) return;
+    final oldSteps = _task.skillSteps;
+    final steps = List<SkillStep>.generate(
+      plan.length,
+      (index) => SkillStep(
+        title: plan[index],
+        date: index < oldSteps.length
+            ? oldSteps[index].date
+            : _task.remindAt.add(Duration(days: index * 2)),
+        done: index < oldSteps.length && oldSteps[index].done,
+      ),
+    );
+    final completed = <int>[
+      for (var i = 0; i < steps.length; i++)
+        if (steps[i].done) i,
+    ];
+    final updated = _task.copyWith(
+      steps: plan,
+      skillSteps: steps,
+      completedSteps: completed,
+      skillProgress: steps.isEmpty
+          ? 0
+          : (completed.length * 100 ~/ steps.length),
+      done: steps.isNotEmpty && steps.every((step) => step.done),
+    );
+    setState(() => _task = updated);
+    widget.onUpdate?.call(updated);
+  }
+
   void _toggleStep(int stepIndex) {
     final list = List<int>.from(_task.completedSteps);
     if (list.contains(stepIndex)) {
@@ -197,7 +261,22 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
     } else {
       list.add(stepIndex);
     }
-    final updated = _task.copyWith(completedSteps: list);
+    var skillSteps = _task.skillSteps;
+    var progress = _task.skillProgress;
+    if (_task.category == TaskCategory.learning &&
+        stepIndex < skillSteps.length) {
+      skillSteps = List<SkillStep>.of(skillSteps);
+      skillSteps[stepIndex] = skillSteps[stepIndex].copyWith(
+        done: list.contains(stepIndex),
+      );
+      progress = ((list.length / skillSteps.length) * 100).round();
+    }
+    final updated = _task.copyWith(
+      completedSteps: list,
+      skillSteps: skillSteps,
+      skillProgress: progress,
+      done: skillSteps.isNotEmpty && skillSteps.every((step) => step.done),
+    );
     setState(() => _task = updated);
     widget.onUpdate?.call(updated);
   }
@@ -346,7 +425,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                               ),
                             ),
                             Text(
-                              '${_task.skillProgress}%',
+                              '${_task.effectiveSkillProgress}%',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -356,13 +435,23 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                           ],
                         ),
                         Slider(
-                          value: _task.skillProgress.toDouble(),
+                          value: _task.effectiveSkillProgress.toDouble(),
                           min: 0,
                           max: 100,
                           divisions: 20,
                           activeColor: _teal,
                           inactiveColor: const Color(0xFFEAF1EF),
-                          onChanged: (val) => _updateSkillProgress(val.round()),
+                          onChanged: _task.skillSteps.isEmpty
+                              ? (val) => _updateSkillProgress(val.round())
+                              : null,
+                        ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            onPressed: _editPlan,
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: Text(_t('Edit plan', 'تعديل الخطة')),
+                          ),
                         ),
                         const SizedBox(height: 14),
                       ],

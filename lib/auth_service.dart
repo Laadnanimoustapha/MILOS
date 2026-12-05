@@ -33,9 +33,13 @@ class StreamEvent {
         _ => json['content'] as String?,
       },
       modelId: json['model_id'] as String?,
-      promptTokens: (json['usage'] as Map<String, dynamic>?)?['prompt_tokens'] as int?,
-      completionTokens: (json['usage'] as Map<String, dynamic>?)?['completion_tokens'] as int?,
-      totalTokens: (json['usage'] as Map<String, dynamic>?)?['total_tokens'] as int?,
+      promptTokens:
+          (json['usage'] as Map<String, dynamic>?)?['prompt_tokens'] as int?,
+      completionTokens:
+          (json['usage'] as Map<String, dynamic>?)?['completion_tokens']
+              as int?,
+      totalTokens:
+          (json['usage'] as Map<String, dynamic>?)?['total_tokens'] as int?,
     );
   }
 }
@@ -140,12 +144,15 @@ class ApiClient {
     return res;
   }
 
-  static Future<void> syncBackup(Map<String, dynamic> payload) async {
-    await _request('POST', '/api/backup/sync', body: payload);
-  }
+  static Future<Map<String, dynamic>> syncBackup(
+    Map<String, dynamic> payload,
+  ) => _request('POST', '/api/backup/sync', body: payload);
 
   static Future<Map<String, dynamic>> restoreBackup() =>
       _request('GET', '/api/backup/restore');
+
+  static Future<Map<String, dynamic>> fetchDailyReports() =>
+      _request('GET', '/api/reports/daily');
 
   static Future<void> clearBackup() async {
     await _request('DELETE', '/api/backup/clear');
@@ -190,7 +197,10 @@ class ApiClient {
     List<Map<String, dynamic>>? existingTasks,
   }) async* {
     if (kIsWeb) {
-      yield StreamEvent(type: 'error', content: 'Backend sync requires mobile or desktop.');
+      yield StreamEvent(
+        type: 'error',
+        content: 'Backend sync requires mobile or desktop.',
+      );
       return;
     }
 
@@ -215,11 +225,11 @@ class ApiClient {
       'existing_tasks': ?existingTasks,
     });
 
+    final client = http.Client();
     try {
-      final client = http.Client();
-      final response = await client.send(request).timeout(
-        const Duration(seconds: 120),
-      );
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 120));
 
       if (response.statusCode != 200) {
         final body = await response.stream.transform(utf8.decoder).join();
@@ -240,16 +250,24 @@ class ApiClient {
             final json = jsonDecode(data) as Map<String, dynamic>;
             yield StreamEvent.fromJson(json);
           } catch (e) {
-            yield StreamEvent(type: 'error', content: 'Failed to parse SSE event: $e');
+            yield StreamEvent(
+              type: 'error',
+              content: 'Failed to parse SSE event: $e',
+            );
           }
         }
       }
     } on SocketException catch (e) {
-      yield StreamEvent(type: 'error', content: 'Connection error: ${e.message}');
+      yield StreamEvent(
+        type: 'error',
+        content: 'Connection error: ${e.message}',
+      );
     } on TimeoutException {
       yield StreamEvent(type: 'error', content: 'Stream timed out.');
     } catch (e) {
       yield StreamEvent(type: 'error', content: 'Stream error: $e');
+    } finally {
+      client.close();
     }
   }
 

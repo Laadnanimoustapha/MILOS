@@ -7,5 +7,13 @@
   },
   "rewrites": [
     { "source": "/(.*)", "destination": { "service": "api" } }
-  ]
+  ],
+  "schedules": {
+    "daily-reports": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/reports/scheduled",
+      "requestMethod": "POST",
+      "jitter": 15
+    }
+  }
 }

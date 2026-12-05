@@ -56,4 +56,46 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets(
+    'overall total excludes prayers but keeps separate prayer progress',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        SharedPreferences.setMockInitialValues({
+          'milos.habits.custom': '[]',
+          'milos.habits.prayers.${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}':
+              '{"Fajr":1,"Dhuhr":1,"Asr":1,"Maghrib":1,"Isha":1}',
+        });
+        SharedPreferencesAsyncPlatform.instance =
+            InMemorySharedPreferencesAsync.empty();
+        final now = DateTime.now();
+        final at = DateTime(now.year, now.month, now.day, 8);
+        await TaskStore().save([
+          Task(
+            id: 1,
+            title: 'Ordinary task',
+            remindAt: at,
+            remindUntil: at.add(const Duration(hours: 1)),
+          ),
+        ]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TodayPage(
+              language: AppLanguage.english,
+              onLanguageChanged: (_) {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('0 of 1 done today'), findsOneWidget);
+        expect(find.text('All five checked'), findsOneWidget);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
 }

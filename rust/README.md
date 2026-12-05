@@ -14,15 +14,24 @@ See `.env.example`.
 - `NVIDIA_API_KEYS` / `GEMINI_API_KEYS` / `OPENROUTER_API_KEYS` — Comma-separated keys for the other AI providers (singular `*_API_KEY` also accepted as fallback)
 - GitHub Models was retired on July 30, 2026. GitHub PATs do not provide a working model inference API; MILOS returns HTTP 410 for old GitHub Models configurations.
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — Optional initial user seeded on startup into `users` collection (since the app has no signup screen)
+- `CRON_SECRET` — Secret shared with the Vercel Cron Job that calls `/api/cron/daily-reports`; use a random value of at least 16 characters
+
+## Scheduled daily reports
+
+The root `vercel.json` declares a static schedule targeting `/api/cron/daily-reports`. Set `CRON_SECRET` in the Vercel project; Vercel sends it as `Authorization: Bearer …` and the Rust handler rejects requests without it. Reports use each user's stored IANA timezone and local `HH:mm` setting. The unique `(user_id, report_date)` index makes generation idempotent.
+
+Vercel's Hobby schedule limits and 15-minute jitter apply, so generation is not exact-time and the app must sync the stored report. The existing local notification is only a reminder to open MILOS, not a remote push guarantee. Remote push would require a separately reviewed APNs/FCM integration.
 
 ## Endpoints
 
 - `GET /health` — Health check
 - `POST /api/auth/login` — `{ email, password }` → `{ token, email }`
 - `GET /api/auth/me` — Bearer token check
-- `POST /api/backup/sync` — Upserts `{ tasks, progress }` in MongoDB `user_backups`
-- `GET /api/backup/restore` — Returns `{ tasks, progress }` from MongoDB `user_backups`
-- `DELETE /api/backup/clear` — Deletes user's backup from MongoDB `user_backups`
+- `POST /api/backup/sync` — Upserts `{ tasks, deletedTasks, progress }` in MongoDB `user_backups`; completed tasks and per-task update timestamps are preserved
+- `GET /api/backup/restore` — Returns `{ tasks, deletedTasks, progress, updatedAt }` for client-side last-write-wins reconciliation
+- `DELETE /api/backup/clear` — Deletes the user's backup and generated daily reports
+- `POST /api/cron/daily-reports` — Vercel-scheduled report generation; requires Vercel's `Authorization: Bearer $CRON_SECRET` header
+- `GET /api/reports/daily` — Authenticated list of generated daily reports for insertion as new local chats
 - `POST /api/ai/chat` — `{ model, messages, existing_tasks }` → `{ content }` (proxied to the model's configured provider: groq, nvidia, gemini, or openrouter). The app sends compact active task summaries; older clients fall back to the user's server backup.
 - `POST /api/ai/chat/stream` — `{ model, messages, existing_tasks }` → SSE stream with thinking phase and answer. Both chat modes share the configured system prompt and duplicate-task rules.
 - `GET /api/admin/models` / `PUT /api/admin/models` — Admin-only model, thinking-model, and system-prompt configuration. The editable prompt supports `REPLACE_MEMORY`, `REPLACE_CURRENT_DATETIME`, and `REPLACE_EXISTING_TASKS` placeholders.
@@ -33,8 +42,8 @@ See `.env.example`.
 
 The `/api/ai/chat/stream` endpoint forwards provider SSE chunks as they arrive and provides a two-phase streaming experience:
 
-1. **Thinking phase** — A configured thinking model provides a concise summary of its reasoning
-2. **Answer phase** — The user-selected model generates the final response
+1. **Thinking phase** — A configured thinking model receives the complete conversation, current app/task/memory context, and instructions to return only a concise user-facing summary (never private chain-of-thought)
+2. **Answer phase** — The user-selected model receives the complete original conversation, the same system context, and that concise thinking summary
 
 Events are sent as Server-Sent Events (SSE) with the following types:
 - `phase` — Indicates transition between thinking and answer phases

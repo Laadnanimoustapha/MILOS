@@ -9,6 +9,7 @@ import 'app_language.dart';
 import 'app_theme.dart';
 import 'archive_page.dart';
 import 'deferred_pages.dart';
+import 'daily_report_service.dart';
 import 'habit_store.dart';
 import 'habits_page.dart';
 import 'reminder_service.dart';
@@ -94,15 +95,12 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   Future<void> _loadTasks() async {
     try {
       var fresh = await _store.load();
-      // Only restore from server backup when local task storage is empty
-      // (e.g., fresh install or new device after login).
-      if (fresh.isEmpty) {
-        final restored = await SyncService.restoreIfLocalEmpty();
-        if (restored) {
-          fresh = await _store.load();
-          unawaited(_loadStreak());
-        }
+      final synced = await SyncService.synchronize(markLocalChanges: false);
+      if (synced) {
+        fresh = await _store.load();
+        unawaited(_loadStreak());
       }
+      unawaited(_refreshDailyReports());
       if (!mounted) return;
       setState(() {
         _tasks
@@ -118,8 +116,18 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     await _refreshReminders();
   }
 
+  Future<void> _refreshDailyReports() async {
+    final settings = await DailyReportService.loadSettings();
+    await ReminderService.instance.scheduleDailyReport(
+      settings['time'] as String,
+      enabled: settings['enabled'] == true,
+    );
+    await DailyReportService.fetchAndInsertReports();
+  }
+
   Future<void> _loadDailyData() async {
     try {
+      await HabitStore.deleteLegacyNotes();
       final prayers = await HabitStore.loadPrayerCounts();
       final habits = await HabitStore.loadCustomHabits();
       if (mounted) {
@@ -204,6 +212,9 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         await _rolloverOverdue(overdue);
       } else if (move == false) {
         final ids = overdue.map((task) => task.id).toSet();
+        for (final id in ids) {
+          await SyncService.recordTaskDeletion(id);
+        }
         setState(() => _tasks.removeWhere((task) => ids.contains(task.id)));
         await _saveTasks();
         for (final task in overdue) {
@@ -350,9 +361,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   int get _prayersDone =>
       _prayerCounts.values.where((count) => count > 0).length;
   int get _habitsDone => _habits.where((habit) => habit.isDoneToday()).length;
-  int get _dayTotal =>
-      _todayTotal + HabitStore.prayerNames.length + _habits.length;
-  int get _dayCompleted => _completed + _prayersDone + _habitsDone;
+  int get _dayTotal => _todayTotal + _habits.length;
+  int get _dayCompleted => _completed + _habitsDone;
 
   Task? get _focusTask {
     final pending =
@@ -405,7 +415,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
             AiChatPage(arabic: _arabic, addTasksCallback: _addAiTasks),
       ),
     );
-    setState(() {});
+    await _reloadFromStorage();
   }
 
   Future<void> _openSettings() async {
@@ -429,6 +439,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         ),
       ),
     );
+    await _reloadFromStorage();
   }
 
   Future<void> _addAiTasks(List<Task> drafts) async {
@@ -464,6 +475,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   Future<void> _toggleTask(Task task, bool? value) async {
     final isDone = value ?? false;
+    final before = List<Task>.of(_tasks);
     final updated = task.copyWith(
       done: isDone,
       failed: isDone ? false : task.failed,
@@ -488,7 +500,58 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       }
       await ReminderService.instance.refresh(_tasks);
     } catch (_) {}
-    if (isDone) await _maybeUpdateStreak();
+    if (isDone) {
+      await _maybeUpdateStreak();
+      if (ordinaryDayBecameComplete(before, _tasks, DateTime.now())) {
+        _showDayCompleteCelebration();
+      }
+    }
+  }
+
+  void _showDayCompleteCelebration() {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: _text('Day complete', 'اكتمل اليوم'),
+      transitionDuration: const Duration(milliseconds: 350),
+      pageBuilder: (_, _, _) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.celebration_rounded, color: _teal, size: 52),
+            const SizedBox(height: 12),
+            Text(
+              _text('A fine day’s work!', 'يوم رائع الإنجاز!'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _text(
+                'Every ordinary task for today is complete.',
+                'كل مهام اليوم العادية مكتملة.',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+          child: child,
+        ),
+      ),
+    );
+    unawaited(
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      }),
+    );
   }
 
   Future<void> _deleteTask(Task task) async {
@@ -519,6 +582,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     );
     if (confirmed != true) return;
 
+    await SyncService.recordTaskDeletion(task.id);
     setState(() => _tasks.remove(task));
     await _saveTasks();
     try {
@@ -1322,8 +1386,8 @@ class _ProgressPanel extends StatelessWidget {
                           )
                         : _localized(
                             arabic,
-                            'Tasks, prayers and habits count together.',
-                            'المهام والصلوات والعادات تُحتسب معاً.',
+                            'Tasks and habits count together. Prayers keep separate progress.',
+                            'المهام والعادات تُحتسب معاً، وللصلوات تقدم منفصل.',
                           ),
                     style: const TextStyle(fontSize: 11, color: _muted),
                   ),

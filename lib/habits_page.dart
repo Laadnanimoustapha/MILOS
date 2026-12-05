@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import 'habit_store.dart';
@@ -28,21 +26,12 @@ class _HabitsPageState extends State<HabitsPage> {
   bool _showPrayerHistory = false;
   List<StreakTracker> _customStreaks = [];
   List<HabitItem> _habits = [];
-  List<HabitNote> _notes = [];
   bool _loading = true;
-
-  final _noteController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _loadAll();
-  }
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadAll() async {
@@ -51,7 +40,7 @@ class _HabitsPageState extends State<HabitsPage> {
     final prayerHistory = await HabitStore.loadRecentPrayerHistory(days: 7);
     final streaks = await HabitStore.loadCustomStreaks();
     final habits = await HabitStore.loadCustomHabits();
-    final notes = await HabitStore.loadNotes();
+    await HabitStore.deleteLegacyNotes();
     if (mounted) {
       setState(() {
         _prayerCounts = prayerCounts;
@@ -59,7 +48,6 @@ class _HabitsPageState extends State<HabitsPage> {
         _prayerHistory = prayerHistory;
         _customStreaks = streaks;
         _habits = habits;
-        _notes = notes;
         _loading = false;
       });
     }
@@ -100,7 +88,10 @@ class _HabitsPageState extends State<HabitsPage> {
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: _t('e.g. No Smoking, Cold Shower, No Sugar', 'مثال: الامتناع عن التدخين، الاستحمام بماء بارد'),
+            hintText: _t(
+              'e.g. No Smoking, Cold Shower, No Sugar',
+              'مثال: الامتناع عن التدخين، الاستحمام بماء بارد',
+            ),
           ),
         ),
         actions: [
@@ -142,7 +133,9 @@ class _HabitsPageState extends State<HabitsPage> {
             child: Text(_t('Cancel', 'إلغاء')),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFC36E36)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFC36E36),
+            ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t('Reset', 'إعادة تعيين')),
           ),
@@ -212,24 +205,6 @@ class _HabitsPageState extends State<HabitsPage> {
     SyncService.syncNow();
   }
 
-  Future<void> _addNote() async {
-    final text = _noteController.text.trim();
-    if (text.isEmpty) return;
-    _noteController.clear();
-    FocusScope.of(context).unfocus();
-    await HabitStore.addNote(text);
-    final notes = await HabitStore.loadNotes();
-    if (mounted) setState(() => _notes = notes);
-    SyncService.syncNow();
-  }
-
-  Future<void> _deleteNote(String id) async {
-    await HabitStore.deleteNote(id);
-    final notes = await HabitStore.loadNotes();
-    if (mounted) setState(() => _notes = notes);
-    SyncService.syncNow();
-  }
-
   int get _prayersCompleted => _prayerCounts.values.where((v) => v > 0).length;
 
   @override
@@ -262,7 +237,10 @@ class _HabitsPageState extends State<HabitsPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                _t('Nurture discipline and consistency daily.', 'حافظ على الانضباط والالتزام يومياً.'),
+                _t(
+                  'Nurture discipline and consistency daily.',
+                  'حافظ على الانضباط والالتزام يومياً.',
+                ),
                 style: const TextStyle(fontSize: 13, color: _muted),
               ),
               const SizedBox(height: 20),
@@ -277,10 +255,6 @@ class _HabitsPageState extends State<HabitsPage> {
 
               // ─── CUSTOM HABITS ───────────────────────────────────────────
               _buildHabitsSection(),
-              const SizedBox(height: 18),
-
-              // ─── LIFESTYLE NOTES & REFLECTIONS ───────────────────────────
-              _buildNotesSection(),
             ],
           ),
         ),
@@ -371,10 +345,14 @@ class _HabitsPageState extends State<HabitsPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: prayed ? const Color(0xFFE8F5F2) : const Color(0xFFF5F8F7),
+                color: prayed
+                    ? const Color(0xFFE8F5F2)
+                    : const Color(0xFFF5F8F7),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: prayed ? _teal.withValues(alpha: 0.4) : const Color(0xFFE2EBE8),
+                  color: prayed
+                      ? _teal.withValues(alpha: 0.4)
+                      : const Color(0xFFE2EBE8),
                 ),
               ),
               child: Row(
@@ -412,11 +390,16 @@ class _HabitsPageState extends State<HabitsPage> {
                   if (isExtra)
                     Container(
                       margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF4EC),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFE07A30).withValues(alpha: 0.4)),
+                        border: Border.all(
+                          color: const Color(0xFFE07A30).withValues(alpha: 0.4),
+                        ),
                       ),
                       child: Text(
                         '×$count',
@@ -494,13 +477,18 @@ class _HabitsPageState extends State<HabitsPage> {
         if (_prayerHistory.isNotEmpty) ...[
           const SizedBox(height: 10),
           InkWell(
-            onTap: () => setState(() => _showPrayerHistory = !_showPrayerHistory),
+            onTap: () =>
+                setState(() => _showPrayerHistory = !_showPrayerHistory),
             borderRadius: BorderRadius.circular(8),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_view_week_rounded, size: 15, color: _teal),
+                  const Icon(
+                    Icons.calendar_view_week_rounded,
+                    size: 15,
+                    color: _teal,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     _t('Last 7 days history', 'سجل آخر ٧ أيام'),
@@ -512,7 +500,9 @@ class _HabitsPageState extends State<HabitsPage> {
                   ),
                   const Spacer(),
                   Icon(
-                    _showPrayerHistory ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    _showPrayerHistory
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
                     size: 18,
                     color: _teal,
                   ),
@@ -529,7 +519,9 @@ class _HabitsPageState extends State<HabitsPage> {
                   Expanded(
                     child: Center(
                       child: Text(
-                        (_arabic ? HabitStore.prayerNamesAr[i] : HabitStore.prayerNames[i])
+                        (_arabic
+                                ? HabitStore.prayerNamesAr[i]
+                                : HabitStore.prayerNames[i])
                             .substring(0, _arabic ? 3 : 1),
                         style: const TextStyle(
                           fontSize: 10,
@@ -551,7 +543,11 @@ class _HabitsPageState extends State<HabitsPage> {
                       width: 52,
                       child: Text(
                         '${day.key.month}/${day.key.day}',
-                        style: const TextStyle(fontSize: 10, color: _muted, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: _muted,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     for (final p in HabitStore.prayerNames)
@@ -565,8 +561,8 @@ class _HabitsPageState extends State<HabitsPage> {
                               color: (day.value[p] ?? 0) >= 2
                                   ? const Color(0xFFFFF4EC)
                                   : (day.value[p] ?? 0) == 1
-                                      ? const Color(0xFFE8F5F2)
-                                      : _paper,
+                                  ? const Color(0xFFE8F5F2)
+                                  : _paper,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -577,8 +573,8 @@ class _HabitsPageState extends State<HabitsPage> {
                                 color: (day.value[p] ?? 0) >= 2
                                     ? const Color(0xFFE07A30)
                                     : (day.value[p] ?? 0) == 1
-                                        ? _teal
-                                        : _muted,
+                                    ? _teal
+                                    : _muted,
                               ),
                             ),
                           ),
@@ -633,7 +629,10 @@ class _HabitsPageState extends State<HabitsPage> {
           ),
           child: Center(
             child: Text(
-              _t('No streak trackers yet. Tap "Add Streak" to create one!', 'لا توجد سلاسل بعد. اضغط "إضافة سلسلة" لإنشاء واحدة!'),
+              _t(
+                'No streak trackers yet. Tap "Add Streak" to create one!',
+                'لا توجد سلاسل بعد. اضغط "إضافة سلسلة" لإنشاء واحدة!',
+              ),
               style: const TextStyle(fontSize: 12, color: _muted),
             ),
           ),
@@ -681,8 +680,14 @@ class _HabitsPageState extends State<HabitsPage> {
                       const SizedBox(height: 3),
                       Text(
                         count == 0
-                            ? _t('Day 0 — every journey starts today!', 'اليوم 0 — البداية تصنع الفارق!')
-                            : _t('$count days clean and strong 🔥', '$count يوماً من الالتزام القوي 🔥'),
+                            ? _t(
+                                'Day 0 — every journey starts today!',
+                                'اليوم 0 — البداية تصنع الفارق!',
+                              )
+                            : _t(
+                                '$count days clean and strong 🔥',
+                                '$count يوماً من الالتزام القوي 🔥',
+                              ),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -694,12 +699,20 @@ class _HabitsPageState extends State<HabitsPage> {
                 ),
                 IconButton(
                   tooltip: _t('Reset streak', 'إعادة تعيين'),
-                  icon: const Icon(Icons.refresh_rounded, size: 20, color: _muted),
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    size: 20,
+                    color: _muted,
+                  ),
                   onPressed: () => _resetStreak(streak),
                 ),
                 IconButton(
                   tooltip: _t('Delete', 'حذف'),
-                  icon: const Icon(Icons.close_rounded, size: 18, color: _muted),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: _muted,
+                  ),
                   onPressed: () => _deleteStreak(streak.id),
                 ),
               ],
@@ -781,7 +794,11 @@ class _HabitsPageState extends State<HabitsPage> {
                       ),
                     ),
                     child: isDone
-                        ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          )
                         : null,
                   ),
                 ),
@@ -799,7 +816,10 @@ class _HabitsPageState extends State<HabitsPage> {
                 ),
                 if (habit.streak > 0)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF4EC),
                       borderRadius: BorderRadius.circular(10),
@@ -814,7 +834,11 @@ class _HabitsPageState extends State<HabitsPage> {
                     ),
                   ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 16, color: _muted),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: _muted,
+                  ),
                   onPressed: () => _deleteHabit(habit.id),
                 ),
               ],
@@ -822,97 +846,5 @@ class _HabitsPageState extends State<HabitsPage> {
           );
         }),
     ],
-  );
-
-  Widget _buildNotesSection() => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.edit_note_rounded, color: _teal, size: 22),
-            const SizedBox(width: 8),
-            Text(
-              _t('Lifestyle Notes & Reflections', 'ملاحظات وتأملات اليوم'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _noteController,
-                decoration: InputDecoration(
-                  hintText: _t('Write a note or reflection…', 'اكتب ملاحظة أو فكرة…'),
-                  filled: true,
-                  fillColor: _paper,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onSubmitted: (_) => _addNote(),
-              ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: _teal),
-              icon: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 18),
-              onPressed: _addNote,
-            ),
-          ],
-        ),
-        if (_notes.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFE9EFED)),
-          const SizedBox(height: 8),
-          ..._notes.take(5).map((note) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 4),
-                  child: Icon(Icons.circle, size: 6, color: _teal),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        note.text,
-                        style: const TextStyle(fontSize: 13, color: _ink),
-                      ),
-                      Text(
-                        '${note.date.hour.toString().padLeft(2, '0')}:${note.date.minute.toString().padLeft(2, '0')}',
-                        style: const TextStyle(fontSize: 10, color: _muted),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: _muted),
-                  onPressed: () => _deleteNote(note.id),
-                ),
-              ],
-            ),
-          )),
-        ],
-      ],
-    ),
   );
 }

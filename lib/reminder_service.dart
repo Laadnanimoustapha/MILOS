@@ -600,5 +600,51 @@ class ReminderService {
     await _plugin.cancel(id: _snoozeId(taskId));
   }
 
+  Future<void> scheduleDailyReport(String time, {required bool enabled}) async {
+    const notificationId = 999000;
+    await initialize();
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
+    await _plugin.cancel(id: notificationId);
+    if (!enabled) return;
+    final hour = int.parse(time.substring(0, 2));
+    final minute = int.parse(time.substring(3, 5));
+    final now = timezone.TZDateTime.now(timezone.local);
+    var scheduled = timezone.TZDateTime(
+      timezone.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
+    if (!scheduled.isAfter(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+    await _plugin.zonedSchedule(
+      id: notificationId,
+      title: 'Your MILOS daily report',
+      body: 'Open MILOS to sync your report and read it as a new chat.',
+      scheduledDate: scheduled,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'milos_daily_reports',
+          'Daily reports',
+          channelDescription: 'Local reminders for your scheduled daily report',
+          icon: 'milos_notification_small',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+        ),
+        iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.time,
+      payload: 'daily-report',
+    );
+  }
+
   Future<void> cancel(Task task) => cancelById(task.id);
 }

@@ -26,6 +26,30 @@ List<Task> withoutDuplicateTasks(
   }).toList();
 }
 
+bool ordinaryDayBecameComplete(
+  Iterable<Task> before,
+  Iterable<Task> after,
+  DateTime day,
+) {
+  bool complete(Iterable<Task> tasks) {
+    final ordinary = tasks.where(
+      (task) =>
+          task.remindAt.year == day.year &&
+          task.remindAt.month == day.month &&
+          task.remindAt.day == day.day,
+    );
+    return ordinary.isNotEmpty && ordinary.every((task) => task.done);
+  }
+
+  final hadOrdinaryTasks = before.any(
+    (task) =>
+        task.remindAt.year == day.year &&
+        task.remindAt.month == day.month &&
+        task.remindAt.day == day.day,
+  );
+  return hadOrdinaryTasks && !complete(before) && complete(after);
+}
+
 class SkillStep {
   const SkillStep({required this.title, required this.date, this.done = false});
 
@@ -74,6 +98,7 @@ class Task {
     this.skillProgress = 0,
     this.nudge = '',
     this.finishNudge = '',
+    this.updatedAt,
   });
 
   final int id;
@@ -113,6 +138,9 @@ class Task {
   /// AI line for the "have you finished?" reminder.
   final String finishNudge;
 
+  /// Last local or remote mutation, used for deterministic sync reconciliation.
+  final DateTime? updatedAt;
+
   int get effectiveSkillProgress {
     if (skillSteps.isNotEmpty) {
       final doneCount = skillSteps.where((s) => s.done).length;
@@ -141,6 +169,8 @@ class Task {
     int? skillProgress,
     String? nudge,
     String? finishNudge,
+    DateTime? updatedAt,
+    bool touch = true,
   }) => Task(
     id: id,
     title: title ?? this.title,
@@ -163,6 +193,7 @@ class Task {
     skillProgress: skillProgress ?? this.skillProgress,
     nudge: nudge ?? this.nudge,
     finishNudge: finishNudge ?? this.finishNudge,
+    updatedAt: updatedAt ?? (touch ? DateTime.now().toUtc() : this.updatedAt),
   );
 
   /// Creates a stored task from an unsaved draft, assigning [id].
@@ -185,6 +216,7 @@ class Task {
     skillProgress: draft.skillProgress,
     nudge: draft.nudge,
     finishNudge: draft.finishNudge,
+    updatedAt: DateTime.now().toUtc(),
   );
 
   /// Calculates the next occurrence date for a repeating task.
@@ -246,6 +278,7 @@ class Task {
       skillProgress: skillProgress,
       nudge: nudge,
       finishNudge: finishNudge,
+      updatedAt: DateTime.now().toUtc(),
     );
   }
 
@@ -282,6 +315,7 @@ class Task {
     if (skillProgress > 0) 'skillProgress': skillProgress,
     if (nudge.isNotEmpty) 'nudge': nudge,
     if (finishNudge.isNotEmpty) 'finishNudge': finishNudge,
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
   };
 
   factory Task.fromJson(Map<String, dynamic> json) => Task(
@@ -326,5 +360,6 @@ class Task {
     skillProgress: json['skillProgress'] as int? ?? 0,
     nudge: json['nudge'] as String? ?? '',
     finishNudge: json['finishNudge'] as String? ?? '',
+    updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
   );
 }

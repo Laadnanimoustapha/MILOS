@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'memory_store.dart';
+import 'sync_service.dart';
 
 // ---------------------------------------------------------------------------
 // Colour tokens (match the rest of the app)
@@ -45,6 +46,7 @@ class _MemoryPageState extends State<MemoryPage> {
 
   Future<void> _delete(int index) async {
     await _store.delete(index);
+    SyncService.syncNow();
     await _load();
   }
 
@@ -53,10 +55,12 @@ class _MemoryPageState extends State<MemoryPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_t('Clear all memory?', 'مسح كل الذاكرة؟')),
-        content: Text(_t(
-          'Milos will forget everything he learned about you. This cannot be undone.',
-          'سيتذكر ميلوس من جديد. لا يمكن التراجع عن هذا.',
-        )),
+        content: Text(
+          _t(
+            'Milos will forget everything he learned about you. This cannot be undone.',
+            'سيتذكر ميلوس من جديد. لا يمكن التراجع عن هذا.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -74,6 +78,7 @@ class _MemoryPageState extends State<MemoryPage> {
     );
     if (confirmed != true) return;
     await _store.clear();
+    SyncService.syncNow();
     await _load();
   }
 
@@ -101,33 +106,33 @@ class _MemoryPageState extends State<MemoryPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: _teal))
           : _memories.isEmpty
-              ? _EmptyMemory(arabic: widget.arabic)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Text(
-                        _t(
-                          'These are the things Milos has learned about you from your conversations. Swipe left or tap the trash icon to forget something.',
-                          'هذه هي الأشياء التي تعلمها ميلوس عنك من محادثاتك. اسحب لليسار أو اضغط على أيقونة الحذف لمسح أي معلومة.',
-                        ),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: _muted,
-                          height: 1.5,
-                        ),
-                      ),
+          ? _EmptyMemory(arabic: widget.arabic)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(
+                    _t(
+                      'These are the things Milos has learned about you from your conversations. Swipe left or tap the trash icon to forget something.',
+                      'هذه هي الأشياء التي تعلمها ميلوس عنك من محادثاتك. اسحب لليسار أو اضغط على أيقونة الحذف لمسح أي معلومة.',
                     ),
-                    for (var i = 0; i < _memories.length; i++)
-                      _MemoryCard(
-                        memory: _memories[i],
-                        index: i + 1,
-                        onDelete: () => _delete(i),
-                        arabic: widget.arabic,
-                      ),
-                  ],
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: _muted,
+                      height: 1.5,
+                    ),
+                  ),
                 ),
+                for (var i = 0; i < _memories.length; i++)
+                  _MemoryCard(
+                    memory: _memories[i],
+                    index: i + 1,
+                    onDelete: () => _delete(i),
+                    arabic: widget.arabic,
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -182,7 +187,11 @@ class _MemoryCard extends StatelessWidget {
                   color: const Color(0xFFE8F5F2),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.psychology_outlined, size: 16, color: _teal),
+                child: const Icon(
+                  Icons.psychology_outlined,
+                  size: 16,
+                  color: _teal,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -196,7 +205,11 @@ class _MemoryCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _muted),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: _muted,
+                ),
                 onPressed: onDelete,
                 tooltip: arabic ? 'حذف' : 'Forget this',
                 padding: EdgeInsets.zero,
@@ -228,7 +241,9 @@ class _EmptyMemory extends StatelessWidget {
             const Icon(Icons.psychology_outlined, size: 56, color: _teal),
             const SizedBox(height: 16),
             Text(
-              arabic ? 'ميلوس لم يتعلم شيئاً بعد' : 'Milos hasn\'t learned anything yet',
+              arabic
+                  ? 'ميلوس لم يتعلم شيئاً بعد'
+                  : 'Milos hasn\'t learned anything yet',
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -238,9 +253,7 @@ class _EmptyMemory extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              arabic
-                  ? 'تحدث مع ميلوس وسيتذكر تفضيلاتك وعاداتك تلقائياً.'
-                  : 'Chat with Milos and he will start remembering your preferences and habits automatically.',
+              arabic ? 'تحدث مع ميلوس وسيتذكر تفضيلاتك وعاداتك تلقائياً.' : 'Chat with Milos and he will start remembering your preferences and habits automatically.',
               style: const TextStyle(fontSize: 13, color: _muted, height: 1.5),
               textAlign: TextAlign.center,
             ),
@@ -250,4 +263,3 @@ class _EmptyMemory extends StatelessWidget {
     );
   }
 }
-

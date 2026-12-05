@@ -9,6 +9,7 @@ import 'reminder_service.dart';
 import 'streak_store.dart';
 import 'sync_service.dart';
 import 'task.dart';
+import 'task_details_sheet.dart';
 import 'task_store.dart';
 
 const _teal = Color(0xFF4CAF9E);
@@ -100,7 +101,7 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (_) => AddSkillSheet(arabic: _arabic),
     );
     if (skill == null) return;
-    final nextId = TaskStore.nextId(_tasks);
+    final nextId = await _taskStore.allocateId();
     final toAdd = Task(
       id: nextId,
       title: skill.title,
@@ -123,25 +124,112 @@ class _DashboardPageState extends State<DashboardPage> {
     } catch (_) {}
   }
 
+  Future<void> _saveSkills() async {
+    await _taskStore.save(_tasks);
+    SyncService.syncNow();
+    await _loadData();
+    try {
+      await ReminderService.instance.refresh(_tasks);
+    } catch (_) {}
+  }
+
+  Future<void> _completeNextSkillStep(Task task) async {
+    final index = _tasks.indexWhere((item) => item.id == task.id);
+    if (index == -1) return;
+    final current = _tasks[index];
+    final next = current.skillSteps.indexWhere((step) => !step.done);
+    if (next == -1) return;
+    final steps = List<SkillStep>.of(current.skillSteps);
+    steps[next] = steps[next].copyWith(done: true);
+    final completed = <int>[
+      for (var i = 0; i < steps.length; i++)
+        if (steps[i].done) i,
+    ];
+    _tasks[index] = current.copyWith(
+      skillSteps: steps,
+      completedSteps: completed,
+      skillProgress: ((completed.length / steps.length) * 100).round(),
+      done: steps.every((step) => step.done),
+      inProgress: !steps.every((step) => step.done),
+    );
+    await _saveSkills();
+  }
+
+  Future<void> _openSkill(Task task) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TaskDetailsSheet(
+        task: task,
+        arabic: _arabic,
+        onUpdate: (updated) {
+          final index = _tasks.indexWhere((item) => item.id == updated.id);
+          if (index != -1) {
+            _tasks[index] = updated;
+            _saveSkills();
+          }
+        },
+        onDelete: () {
+          Navigator.of(context).pop();
+          _deleteSkill(task);
+        },
+      ),
+    );
+  }
+
+  Future<void> _deleteSkill(Task task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_t('Delete learning skill?', 'حذف مهارة التعلم؟')),
+        content: Text(task.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_t('Delete', 'حذف')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await SyncService.recordTaskDeletion(task.id);
+    _tasks.removeWhere((item) => item.id == task.id);
+    await _saveSkills();
+  }
+
   void _runAiAnalysis([String? focusMode]) {
     final todayTasks = _tasks.where((t) => _isToday(t.remindAt)).toList();
     final todayDone = todayTasks.where((t) => t.done).length;
     final todayFailed = todayTasks.where((t) => t.failed).length;
     final totalFailed = TaskStore.countFailed(_tasks);
-    final overdueCount = _tasks.where((t) => !t.done && !t.failed && _isOverdue(t.remindAt)).length;
+    final overdueCount = _tasks
+        .where((t) => !t.done && !t.failed && _isOverdue(t.remindAt))
+        .length;
     final prayersDone = _prayerCounts.values.where((v) => v > 0).length;
     final prayerSummary = HabitStore.prayerNames
         .map((p) => '$p: ${_allPrayerTotals[p] ?? 0}')
         .join(', ');
     final habitsDone = _habits.where((h) => h.isDoneToday()).length;
-    final learningTasks = _tasks.where((t) => t.category == TaskCategory.learning).toList();
+    final learningTasks = _tasks
+        .where((t) => t.category == TaskCategory.learning)
+        .toList();
 
-    String streakSummary = _customStreaks.map((s) => '${s.titleEn}: ${s.daysCount} days').join(', ');
-    String streakSummaryAr = _customStreaks.map((s) => '${s.titleAr}: ${s.daysCount} يوماً').join('، ');
+    String streakSummary = _customStreaks
+        .map((s) => '${s.titleEn}: ${s.daysCount} days')
+        .join(', ');
+    String streakSummaryAr = _customStreaks
+        .map((s) => '${s.titleAr}: ${s.daysCount} يوماً')
+        .join('، ');
 
     String prompt;
     if (_arabic) {
-      prompt = '''
+      prompt =
+          '''
 مرحباً يا ميلوس، أحتاج تحليلك الصادق والشامل لتقدمي اليوم:
 - المهام المحددة لليوم: $todayDone مكتملة، $todayFailed فاشلة، من أصل ${todayTasks.length} (إجمالي الفاشلة: $totalFailed)
 - المهام المتأخرة: $overdueCount
@@ -155,7 +243,8 @@ ${focusMode != null ? '- التركيز المطلوب: $focusMode' : ''}
 بصفتك حكيماً وموجهاً، قيّم التزامي اليوم وقدم لي نصائح عملية لما يجب التركيز عليه لتحسين وتيرة إنجازي.
 ''';
     } else {
-      prompt = '''
+      prompt =
+          '''
 Hello Milos, please give me a comprehensive and honest review of my progress today:
 - Today's tasks: $todayDone completed, $todayFailed failed, out of ${todayTasks.length} (all-time failed: $totalFailed)
 - Overdue tasks: $overdueCount
@@ -195,10 +284,16 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     final todayDone = todayTasks.where((t) => t.done).length;
     final todayFailed = todayTasks.where((t) => t.failed).length;
     final todayTotal = todayTasks.length;
-    final overdueCount = _tasks.where((t) => !t.done && !t.failed && _isOverdue(t.remindAt)).length;
+    final overdueCount = _tasks
+        .where((t) => !t.done && !t.failed && _isOverdue(t.remindAt))
+        .length;
     final prayersDone = _prayerCounts.values.where((v) => v > 0).length;
-    final learningTasks = _tasks.where((t) => t.category == TaskCategory.learning).toList();
-    final progressPct = todayTotal == 0 ? 0 : ((todayDone / todayTotal) * 100).round();
+    final learningTasks = _tasks
+        .where((t) => t.category == TaskCategory.learning)
+        .toList();
+    final progressPct = todayTotal == 0
+        ? 0
+        : ((todayDone / todayTotal) * 100).round();
 
     return Scaffold(
       backgroundColor: _paper,
@@ -221,7 +316,10 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               ),
               const SizedBox(height: 4),
               Text(
-                _t('Your life at a glance, monitored and analyzed.', 'نظرة شاملة على تقدمك والتزامك اليومي.'),
+                _t(
+                  'Your life at a glance, monitored and analyzed.',
+                  'نظرة شاملة على تقدمك والتزامك اليومي.',
+                ),
                 style: const TextStyle(fontSize: 13, color: _muted),
               ),
               const SizedBox(height: 18),
@@ -231,7 +329,13 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               const SizedBox(height: 18),
 
               // ─── TODAY'S METRICS ─────────────────────────────────────────
-              _buildMetricsOverview(todayDone, todayTotal, todayFailed, overdueCount, progressPct),
+              _buildMetricsOverview(
+                todayDone,
+                todayTotal,
+                todayFailed,
+                overdueCount,
+                progressPct,
+              ),
               const SizedBox(height: 18),
 
               // ─── 7-DAY CONSISTENCY CHART ─────────────────────────────────
@@ -300,8 +404,14 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     ),
                   ),
                   Text(
-                    _t('Professional coaching, remarks & guidance', 'ملاحظات وتوجيهات عملية من ميلوس'),
-                    style: const TextStyle(fontSize: 11, color: Color(0xFFB5CCC6)),
+                    _t(
+                      'Professional coaching, remarks & guidance',
+                      'ملاحظات وتوجيهات عملية من ميلوس',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFB5CCC6),
+                    ),
                   ),
                 ],
               ),
@@ -314,7 +424,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             'Ask Milos to review your tasks, prayers, habits, and skill progress to give you wise, actionable insights.',
             'اطلب من ميلوس مراجعة مهامك وصلواتك وسلاسل التزامك ليعطيك توجيهات حكيمة.',
           ),
-          style: const TextStyle(fontSize: 12, color: Color(0xFFD6E8E3), height: 1.4),
+          style: const TextStyle(
+            fontSize: 12,
+            color: Color(0xFFD6E8E3),
+            height: 1.4,
+          ),
         ),
         const SizedBox(height: 14),
         SizedBox(
@@ -327,7 +441,9 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             style: FilledButton.styleFrom(
               backgroundColor: _teal,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ),
@@ -335,7 +451,13 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     ),
   );
 
-  Widget _buildMetricsOverview(int done, int total, int failed, int overdue, int pct) => Container(
+  Widget _buildMetricsOverview(
+    int done,
+    int total,
+    int failed,
+    int overdue,
+    int pct,
+  ) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -347,7 +469,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
       children: [
         Text(
           _t('Today at a Glance', 'نظرة على اليوم'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+          ),
         ),
         const SizedBox(height: 14),
         Row(
@@ -404,7 +530,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           alignment: Alignment.centerRight,
           child: Text(
             '$pct% ${_t("achieved today", "منجز اليوم")}',
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _muted),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: _muted,
+            ),
           ),
         ),
       ],
@@ -439,7 +569,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 10, color: _muted, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 10,
+            color: _muted,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     ),
@@ -450,12 +584,18 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     const daysAr = ['اثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت', 'أحد'];
 
     final now = DateTime.now();
-    final monday = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - 1));
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
     final dayCounts = List.generate(7, (i) {
       final d = monday.add(Duration(days: i));
       final dayTasks = _tasks.where(
-        (t) => t.remindAt.year == d.year && t.remindAt.month == d.month && t.remindAt.day == d.day,
+        (t) =>
+            t.remindAt.year == d.year &&
+            t.remindAt.month == d.month &&
+            t.remindAt.day == d.day,
       );
       var done = 0;
       var failed = 0;
@@ -490,11 +630,19 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             children: [
               Text(
                 _t('7-Day Consistency', 'الالتزام خلال الأسبوع'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
               ),
               Text(
                 '$_streak ${_t("days streak 🔥", "أيام متتالية 🔥")}',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFE07A30)),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFE07A30),
+                ),
               ),
             ],
           ),
@@ -514,13 +662,21 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     ),
                     alignment: Alignment.center,
                     child: active
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          )
                         : null,
                   ),
                   const SizedBox(height: 6),
                   Text(
                     _arabic ? daysAr[i] : days[i],
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _muted),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: _muted,
+                    ),
                   ),
                 ],
               );
@@ -532,9 +688,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           SizedBox(
             height: 68,
             width: double.infinity,
-            child: CustomPaint(
-              painter: _WeeklyTasksPainter(dayCounts),
-            ),
+            child: CustomPaint(painter: _WeeklyTasksPainter(dayCounts)),
           ),
           const SizedBox(height: 8),
           Text(
@@ -542,7 +696,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               'This week: $weekDone done · $weekFailed failed · $weekPending pending',
               'هذا الأسبوع: $weekDone مكتملة · $weekFailed فاشلة · $weekPending قيد الانتظار',
             ),
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _muted,
+            ),
           ),
         ],
       ),
@@ -565,59 +723,75 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             const SizedBox(width: 8),
             Text(
               _t('Prayers Count', 'إحصائيات الصلوات'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
             ),
             const Spacer(),
             Text(
               _t('7d / Total', '٧ أيام / الإجمالي'),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _muted,
+              ),
             ),
           ],
         ),
         const SizedBox(height: 14),
         for (var i = 0; i < HabitStore.prayerNames.length; i++) ...[
-          Builder(builder: (_) {
-            final name = HabitStore.prayerNames[i];
-            final label = _arabic ? HabitStore.prayerNamesAr[i] : name;
-            final week = _weekPrayerTotals[name] ?? 0;
-            final total = _allPrayerTotals[name] ?? 0;
-            final ratio = (week / 7).clamp(0.0, 1.0);
-            final extra = week > 7 ? week - 7 : 0;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 68,
-                    child: Text(
-                      label,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
-                    ),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: ratio,
-                        minHeight: 8,
-                        backgroundColor: const Color(0xFFEFF4F2),
-                        valueColor: const AlwaysStoppedAnimation<Color>(_teal),
+          Builder(
+            builder: (_) {
+              final name = HabitStore.prayerNames[i];
+              final label = _arabic ? HabitStore.prayerNamesAr[i] : name;
+              final week = _weekPrayerTotals[name] ?? 0;
+              final total = _allPrayerTotals[name] ?? 0;
+              final ratio = (week / 7).clamp(0.0, 1.0);
+              final extra = week > 7 ? week - 7 : 0;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 68,
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '$week/7${extra > 0 ? " (+$extra)" : ""} · ×$total',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: extra > 0 ? const Color(0xFFE07A30) : _muted,
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 8,
+                          backgroundColor: const Color(0xFFEFF4F2),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            _teal,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            );
-          }),
+                    const SizedBox(width: 10),
+                    Text(
+                      '$week/7${extra > 0 ? " (+$extra)" : ""} · ×$total',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: extra > 0 ? const Color(0xFFE07A30) : _muted,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ],
     ),
@@ -635,7 +809,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
       children: [
         Text(
           _t('Lifestyle & Streaks', 'نمط الحياة والسلاسل'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: _ink,
+          ),
         ),
         const SizedBox(height: 14),
         Row(
@@ -665,7 +843,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           const SizedBox(height: 10),
           Text(
             _t('Active Habit Streaks', 'سلاسل العادات النشطة'),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _muted),
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: _muted,
+            ),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -674,7 +856,10 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             children: _customStreaks.map((s) {
               final title = _arabic ? s.titleAr : s.titleEn;
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: _paper,
                   borderRadius: BorderRadius.circular(10),
@@ -683,11 +868,19 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.local_fire_department_rounded, size: 14, color: Color(0xFFE07A30)),
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 14,
+                      color: Color(0xFFE07A30),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '$title: ${s.daysCount} ${_t("d", "ي")}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                      ),
                     ),
                   ],
                 ),
@@ -727,11 +920,19 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             children: [
               Text(
                 title,
-                style: const TextStyle(fontSize: 11, color: _muted, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: _muted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               Text(
                 subtitle,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
               ),
             ],
           ),
@@ -759,7 +960,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 const SizedBox(width: 8),
                 Text(
                   _t('Skill Learning Tracks', 'مسارات تعلم المهارات'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _ink,
+                  ),
                 ),
               ],
             ),
@@ -768,7 +973,11 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               icon: const Icon(Icons.add_rounded, size: 16, color: _teal),
               label: Text(
                 _t('New Skill', 'مهارة جديدة'),
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _teal),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _teal,
+                ),
               ),
             ),
           ],
@@ -779,7 +988,10 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                _t('No learning skills yet. Tap "New Skill" to start!', 'لا توجد مسارات مهارات بعد. اضغط "مهارة جديدة" للبدء!'),
+                _t(
+                  'No learning skills yet. Tap "New Skill" to start!',
+                  'لا توجد مسارات مهارات بعد. اضغط "مهارة جديدة" للبدء!',
+                ),
                 style: const TextStyle(fontSize: 12, color: _muted),
               ),
             ),
@@ -788,7 +1000,9 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           ...learningTasks.map((t) {
             final progress = t.effectiveSkillProgress;
             final pendingSteps = t.skillSteps.where((s) => !s.done).toList();
-            final nextStep = pendingSteps.isNotEmpty ? pendingSteps.first : null;
+            final nextStep = pendingSteps.isNotEmpty
+                ? pendingSteps.first
+                : null;
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
@@ -802,8 +1016,22 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(t.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _ink)),
-                      Text('$progress%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _teal)),
+                      Text(
+                        t.title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                        ),
+                      ),
+                      Text(
+                        '$progress%',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: _teal,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -820,12 +1048,20 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        const Icon(Icons.next_plan_outlined, size: 14, color: _teal),
+                        const Icon(
+                          Icons.next_plan_outlined,
+                          size: 14,
+                          color: _teal,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             '${_t("Next:", "التالي:")} ${nextStep.title}',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _muted),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: _muted,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -833,6 +1069,22 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                       ],
                     ),
                   ],
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (nextStep != null)
+                        TextButton(
+                          onPressed: () => _completeNextSkillStep(t),
+                          child: Text(
+                            _t('Complete next step', 'إنجاز الخطوة التالية'),
+                          ),
+                        ),
+                      TextButton(
+                        onPressed: () => _openSkill(t),
+                        child: Text(_t('Edit / delete', 'تعديل / حذف')),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             );
@@ -890,4 +1142,3 @@ class _WeeklyTasksPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WeeklyTasksPainter old) => old.days != days;
 }
-

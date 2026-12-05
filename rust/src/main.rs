@@ -23,6 +23,7 @@ use axum::{
     routing::{delete, get, post},
     Json, Router,
 };
+use futures_util::TryStreamExt;
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use mongodb::{
     bson::{doc, oid::ObjectId, DateTime as BsonDateTime, Document},
@@ -124,7 +125,12 @@ fn parse_keys_env(primary: &str, fallback: &str) -> Vec<String> {
         .or_else(|| std::env::var(fallback).ok())
         .unwrap_or_default();
     raw.split(',')
-        .map(|s| s.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_string())
+        .map(|s| {
+            s.trim()
+                .trim_matches(|c| c == '"' || c == '\'')
+                .trim()
+                .to_string()
+        })
         .filter(|s| !s.is_empty())
         .collect()
 }
@@ -162,6 +168,8 @@ struct BackupDoc {
     tasks: Vec<Value>,
     #[serde(default)]
     progress: Value,
+    #[serde(default)]
+    deleted_tasks: HashMap<String, String>,
     updated_at: Option<BsonDateTime>,
 }
 
@@ -221,10 +229,34 @@ fn default_ai_config() -> AiConfigDoc {
         version: "v1-default".into(),
         default_model: "openai/gpt-oss-20b".into(),
         models: vec![
-            AiModelEntry { id: "openai/gpt-oss-20b".into(), name: "GPT-OSS 20B (fast)".into(), provider: "groq".into(), enabled: true, icon: String::new() },
-            AiModelEntry { id: "openai/gpt-oss-120b".into(), name: "GPT-OSS 120B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
-            AiModelEntry { id: "qwen/qwen3.8-27b".into(), name: "Qwen 3.8 27B".into(), provider: "groq".into(), enabled: true, icon: String::new() },
-            AiModelEntry { id: "allam-2-7b".into(), name: "ALLaM 2 7B (Arabic)".into(), provider: "groq".into(), enabled: true, icon: String::new() },
+            AiModelEntry {
+                id: "openai/gpt-oss-20b".into(),
+                name: "GPT-OSS 20B (fast)".into(),
+                provider: "groq".into(),
+                enabled: true,
+                icon: String::new(),
+            },
+            AiModelEntry {
+                id: "openai/gpt-oss-120b".into(),
+                name: "GPT-OSS 120B".into(),
+                provider: "groq".into(),
+                enabled: true,
+                icon: String::new(),
+            },
+            AiModelEntry {
+                id: "qwen/qwen3.8-27b".into(),
+                name: "Qwen 3.8 27B".into(),
+                provider: "groq".into(),
+                enabled: true,
+                icon: String::new(),
+            },
+            AiModelEntry {
+                id: "allam-2-7b".into(),
+                name: "ALLaM 2 7B (Arabic)".into(),
+                provider: "groq".into(),
+                enabled: true,
+                icon: String::new(),
+            },
         ],
         updated_at: None,
         thinking_model_id: None,
@@ -239,7 +271,10 @@ fn require_admin(state: &AppState, headers: &axum::http::HeaderMap) -> Result<()
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     if provided.is_empty() || provided != expected {
-        return Err(ApiError(StatusCode::UNAUTHORIZED, "Invalid admin secret".into()));
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Invalid admin secret".into(),
+        ));
     }
     Ok(())
 }
@@ -277,7 +312,12 @@ impl FromRequestParts<AppState> for AuthUser {
             .headers
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Missing Authorization header".into()))?;
+            .ok_or_else(|| {
+                ApiError(
+                    StatusCode::UNAUTHORIZED,
+                    "Missing Authorization header".into(),
+                )
+            })?;
 
         let token = auth_header
             .strip_prefix("Bearer ")
@@ -332,6 +372,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .build();
         users.create_index(email_index).await?;
 
+        let reports: Collection<Document> = db.collection("daily_reports");
+        let report_index = IndexModel::builder()
+            .keys(doc! { "user_id": 1, "report_date": 1 })
+            .options(IndexOptions::builder().unique(true).build())
+            .build();
+        reports.create_index(report_index).await?;
+
         // Optional startup seed configured only through environment variables.
         if let (Ok(email), Ok(password)) = (
             std::env::var("ADMIN_EMAIL"),
@@ -373,20 +420,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/admin/users/:id", delete(delete_user))
         .route("/api/admin/db", get(admin_db))
         .route("/api/admin/usage", get(admin_usage))
-        .route("/api/admin/models", get(admin_get_models).put(admin_save_models))
+        .route(
+            "/api/admin/models",
+            get(admin_get_models).put(admin_save_models),
+        )
         .route("/api/admin/groq-models", get(admin_groq_models))
         .route("/api/admin/nvidia-models", get(admin_nvidia_models))
         .route("/api/admin/gemini-models", get(admin_gemini_models))
         .route("/api/admin/openrouter-models", get(admin_openrouter_models))
         .route("/api/admin/github-models", get(admin_github_models))
-        .route("/api/admin/provider-models/:provider", get(admin_provider_models))
+        .route(
+            "/api/admin/provider-models/:provider",
+            get(admin_provider_models),
+        )
         .route("/api/admin/test-model", post(admin_test_model))
         .route("/api/backup/sync", post(sync_backup))
         .route("/api/backup/restore", get(restore_backup))
         .route("/api/backup/clear", delete(clear_backup))
+        .route("/api/cron/daily-reports", post(cron_daily_reports))
+        .route("/api/reports/daily", get(list_daily_reports))
         .route("/api/ai/models", get(get_ai_models))
         .route("/api/ai/chat", post(ai_chat))
-                .route("/api/ai/chat/stream", post(ai_chat_stream))
+        .route("/api/ai/chat/stream", post(ai_chat_stream))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
@@ -452,8 +507,12 @@ async fn login(
         .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
         .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Invalid email or password".into()))?;
 
-    let parsed_hash = PasswordHash::new(&user.password_hash)
-        .map_err(|_| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "Corrupt password hash".into()))?;
+    let parsed_hash = PasswordHash::new(&user.password_hash).map_err(|_| {
+        ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Corrupt password hash".into(),
+        )
+    })?;
 
     Argon2::default()
         .verify_password(payload.password.as_bytes(), &parsed_hash)
@@ -514,7 +573,12 @@ async fn create_user(
     let salt = SaltString::generate(&mut OsRng);
     let password_hash = Argon2::default()
         .hash_password(payload.password.as_bytes(), &salt)
-        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, format!("Hash error: {e}")))?
+        .map_err(|e| {
+            ApiError(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Hash error: {e}"),
+            )
+        })?
         .to_string();
 
     users
@@ -749,20 +813,40 @@ async fn admin_save_models(
     let db = require_db(&state)?;
 
     if payload.models.is_empty() {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "At least one model is required".into()));
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "At least one model is required".into(),
+        ));
     }
-    if payload.system_prompt.as_deref().is_some_and(|prompt| prompt.trim().is_empty()) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "System prompt cannot be empty".into()));
+    if payload
+        .system_prompt
+        .as_deref()
+        .is_some_and(|prompt| prompt.trim().is_empty())
+    {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "System prompt cannot be empty".into(),
+        ));
     }
-    if payload.system_prompt.as_ref().is_some_and(|prompt| prompt.len() > 30_000) {
-        return Err(ApiError(StatusCode::BAD_REQUEST, "System prompt must be 30,000 bytes or less".into()));
+    if payload
+        .system_prompt
+        .as_ref()
+        .is_some_and(|prompt| prompt.len() > 30_000)
+    {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "System prompt must be 30,000 bytes or less".into(),
+        ));
     }
 
     let thinking_model_id = payload
         .thinking_model_id
         .filter(|model_id| !model_id.trim().is_empty());
     if thinking_model_id.as_ref().is_some_and(|model_id| {
-        !payload.models.iter().any(|model| model.id == *model_id && model.enabled)
+        !payload
+            .models
+            .iter()
+            .any(|model| model.id == *model_id && model.enabled)
     }) {
         return Err(ApiError(
             StatusCode::BAD_REQUEST,
@@ -856,7 +940,12 @@ async fn fetch_provider_models(
     if !status.is_success() {
         return Err(ApiError(
             StatusCode::BAD_GATEWAY,
-            format!("{} error {}: {}", spec.id, status.as_u16(), extract_groq_error(&text)),
+            format!(
+                "{} error {}: {}",
+                spec.id,
+                status.as_u16(),
+                extract_groq_error(&text)
+            ),
         ));
     }
 
@@ -870,7 +959,8 @@ async fn fetch_provider_models(
             for item in arr.iter_mut() {
                 if let Some(id_val) = item.get_mut("id") {
                     if let Some(raw) = id_val.as_str() {
-                        *id_val = Value::String(raw.strip_prefix("models/").unwrap_or(raw).to_string());
+                        *id_val =
+                            Value::String(raw.strip_prefix("models/").unwrap_or(raw).to_string());
                     }
                 }
             }
@@ -899,7 +989,9 @@ async fn fetch_provider_models(
         }
     }
 
-    Ok(Json(json!({ "provider": spec.id, "models": parsed["data"] })))
+    Ok(Json(
+        json!({ "provider": spec.id, "models": parsed["data"] }),
+    ))
 }
 
 async fn admin_groq_models(
@@ -963,11 +1055,7 @@ async fn get_ai_models(
         }));
     }
 
-    let enabled_models: Vec<AiModelEntry> = cfg
-        .models
-        .into_iter()
-        .filter(|m| m.enabled)
-        .collect();
+    let enabled_models: Vec<AiModelEntry> = cfg.models.into_iter().filter(|m| m.enabled).collect();
 
     Json(json!({
         "unchanged": false,
@@ -981,6 +1069,8 @@ async fn get_ai_models(
 struct SyncRequest {
     tasks: Vec<Value>,
     progress: Value,
+    #[serde(default, rename = "deletedTasks")]
+    deleted_tasks: HashMap<String, String>,
 }
 
 async fn sync_backup(
@@ -993,6 +1083,8 @@ async fn sync_backup(
         .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
     let progress_bson = mongodb::bson::to_bson(&payload.progress)
         .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
+    let deletions_bson = mongodb::bson::to_bson(&payload.deleted_tasks)
+        .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e.to_string()))?;
 
     backups
         .update_one(
@@ -1001,6 +1093,7 @@ async fn sync_backup(
                 "$set": {
                     "tasks": tasks_bson,
                     "progress": progress_bson,
+                    "deleted_tasks": deletions_bson,
                     "updated_at": BsonDateTime::now(),
                 }
             },
@@ -1026,10 +1119,13 @@ async fn restore_backup(
         Some(doc) => Ok(Json(json!({
             "tasks": doc.tasks,
             "progress": doc.progress,
+            "deletedTasks": doc.deleted_tasks,
+            "updatedAt": doc.updated_at.map(|date| date.timestamp_millis()),
         }))),
         None => Ok(Json(json!({
             "tasks": [],
             "progress": {},
+            "deletedTasks": {},
         }))),
     }
 }
@@ -1043,9 +1139,309 @@ async fn clear_backup(
         .delete_one(doc! { "_id": &auth.user_id })
         .await
         .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let reports: Collection<Document> = require_db(&state)?.collection("daily_reports");
+    reports
+        .delete_many(doc! { "user_id": &auth.user_id })
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     Ok(Json(json!({ "cleared": true })))
 }
+
+fn daily_report_due(enabled: bool, scheduled_minutes: i32, local_minutes: i32) -> bool {
+    enabled && local_minutes >= scheduled_minutes
+}
+
+fn task_time_minutes(task: &Value) -> Option<i32> {
+    let value = task["remindAt"].as_str()?;
+    let hour: i32 = value.get(11..13)?.parse().ok()?;
+    let minute: i32 = value.get(14..16)?.parse().ok()?;
+    Some(hour * 60 + minute)
+}
+
+fn build_daily_report(backup: &BackupDoc, report_date: &str, now_minutes: i32) -> String {
+    let arabic = backup.progress["language"].as_str() == Some("ar");
+    let mut completed = Vec::new();
+    let mut failed = Vec::new();
+    let mut missed = Vec::new();
+    for task in &backup.tasks {
+        let title = task["title"].as_str().unwrap_or("Untitled task");
+        if !task["remindAt"]
+            .as_str()
+            .unwrap_or("")
+            .starts_with(report_date)
+        {
+            continue;
+        }
+        if task["done"].as_bool() == Some(true) {
+            completed.push(title.to_string());
+        } else if task["failed"].as_bool() == Some(true) {
+            failed.push(title.to_string());
+        } else if task_time_minutes(task).is_some_and(|time| time <= now_minutes) {
+            missed.push(title.to_string());
+        }
+    }
+
+    let habits = backup.progress["customHabits"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let habits_done = habits
+        .iter()
+        .filter(|habit| habit["history"][report_date].as_bool() == Some(true))
+        .count();
+    let prayers = backup.progress["prayersByDay"][report_date].as_object();
+    let prayers_done = prayers
+        .map(|entries| {
+            entries
+                .values()
+                .filter(|value| {
+                    value.as_bool() == Some(true) || value.as_i64().is_some_and(|count| count > 0)
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    let streak = backup.progress["streakCount"].as_i64().unwrap_or(0);
+    let streak_credited = backup.progress["streakLastDate"].as_str() == Some(report_date);
+    let habit_streaks = habits
+        .iter()
+        .map(|habit| {
+            format!(
+                "{}: {}",
+                habit["titleEn"].as_str().unwrap_or("Habit"),
+                habit["streak"].as_i64().unwrap_or(0)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let resets = backup.progress["customStreaks"]
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .filter(|item| {
+                    item["lastResetDate"]
+                        .as_str()
+                        .unwrap_or("")
+                        .starts_with(report_date)
+                })
+                .count()
+        })
+        .unwrap_or(0);
+
+    let mut lines = vec![if arabic {
+        format!("التقرير اليومي — {report_date}")
+    } else {
+        format!("Daily report — {report_date}")
+    }];
+    lines.push(if arabic {
+        format!(
+            "المهام المكتملة ({}): {}",
+            completed.len(),
+            if completed.is_empty() {
+                "لا يوجد".into()
+            } else {
+                completed.join("، ")
+            }
+        )
+    } else {
+        format!(
+            "Completed tasks ({}): {}",
+            completed.len(),
+            if completed.is_empty() {
+                "None".into()
+            } else {
+                completed.join(", ")
+            }
+        )
+    });
+    lines.push(if arabic {
+        format!(
+            "المهام الفاشلة ({}): {} | الفائتة ({}): {}",
+            failed.len(),
+            failed.join("، "),
+            missed.len(),
+            missed.join("، ")
+        )
+    } else {
+        format!(
+            "Failed tasks ({}): {} | Missed ({}): {}",
+            failed.len(),
+            if failed.is_empty() {
+                "None".into()
+            } else {
+                failed.join(", ")
+            },
+            missed.len(),
+            if missed.is_empty() {
+                "None".into()
+            } else {
+                missed.join(", ")
+            }
+        )
+    });
+    lines.push(if arabic {
+        format!("العادات اليومية: {habits_done}/{} | الصلوات المسجلة: {prayers_done} (تُعاد التصفية محلياً كل منتصف ليل)", habits.len())
+    } else {
+        format!("Daily habits: {habits_done}/{} | Prayers recorded: {prayers_done} (counters reset at local midnight)", habits.len())
+    });
+    lines.push(if arabic {
+        format!("السلسلة الحالية: {streak} أيام | سُجلت اليوم: {streak_credited} | إعادة ضبط السلاسل: {resets} | سلاسل العادات: {habit_streaks}")
+    } else {
+        format!("Current streak: {streak} days | Credited today: {streak_credited} | Streak resets: {resets} | Habit streaks: {habit_streaks}")
+    });
+    lines.push(if arabic {
+        if missed.is_empty() { "ملاحظة عملية: حافظ على وتيرتك الحالية وراجع خطة الغد.".into() } else { "ملاحظة عملية: انقل المهام الفائتة إلى موعد واقعي في الغد بدلاً من تراكمها.".into() }
+    } else if missed.is_empty() {
+        "Practical observation: Keep your current rhythm and review tomorrow's plan.".into()
+    } else {
+        "Practical observation: Move missed tasks to a realistic time tomorrow instead of letting them accumulate.".into()
+    });
+    lines.join("\n")
+}
+
+async fn cron_daily_reports(
+    State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let expected = std::env::var("CRON_SECRET").map_err(|_| {
+        ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "CRON_SECRET is not configured".into(),
+        )
+    })?;
+    let expected_header = format!("Bearer {expected}");
+    if headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        != Some(expected_header.as_str())
+    {
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Invalid cron secret".into(),
+        ));
+    }
+    let db = require_db(&state)?;
+    let backups: Collection<BackupDoc> = db.collection("user_backups");
+    let raw_backups: Collection<Document> = db.collection("user_backups");
+    let reports: Collection<Document> = db.collection("daily_reports");
+    let mut cursor = backups
+        .find(doc! {})
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut processed = 0;
+    while let Some(backup) = cursor
+        .try_next()
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    {
+        let settings = &backup.progress["dailyReport"];
+        if settings["enabled"].as_bool() != Some(true) {
+            continue;
+        }
+        let time = settings["time"].as_str().unwrap_or("20:00");
+        let scheduled_minutes = time
+            .get(0..2)
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(20)
+            * 60
+            + time
+                .get(3..5)
+                .and_then(|v| v.parse::<i32>().ok())
+                .unwrap_or(0);
+        let timezone = settings["timezone"].as_str().unwrap_or("UTC");
+        let mut local_cursor = raw_backups.aggregate(vec![
+            doc! { "$match": { "_id": &backup.user_id } },
+            doc! { "$project": { "local": { "$dateToParts": { "date": "$$NOW", "timezone": timezone } } } },
+        ]).await.map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let Some(local_doc) = local_cursor
+            .try_next()
+            .await
+            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        else {
+            continue;
+        };
+        let local = local_doc
+            .get_document("local")
+            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let (year, month, day) = (
+            local.get_i32("year").unwrap_or(0),
+            local.get_i32("month").unwrap_or(1),
+            local.get_i32("day").unwrap_or(1),
+        );
+        let local_minutes =
+            local.get_i32("hour").unwrap_or(0) * 60 + local.get_i32("minute").unwrap_or(0);
+        if !daily_report_due(true, scheduled_minutes, local_minutes) {
+            continue;
+        }
+        let report_date = format!("{year:04}-{month:02}-{day:02}");
+        if reports
+            .find_one(doc! { "user_id": &backup.user_id, "report_date": &report_date })
+            .await
+            .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+            .is_some()
+        {
+            continue;
+        }
+        let content = build_daily_report(&backup, &report_date, local_minutes);
+        let result = reports
+            .insert_one(doc! {
+                "user_id": &backup.user_id,
+                "report_date": &report_date,
+                "content": content,
+                "created_at": BsonDateTime::now(),
+            })
+            .await;
+        match result {
+            Ok(_) => processed += 1,
+            Err(error) if error.to_string().contains("11000") => {}
+            Err(error) => {
+                return Err(ApiError(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    error.to_string(),
+                ))
+            }
+        }
+    }
+    Ok(Json(json!({ "ok": true, "processed": processed })))
+}
+
+async fn list_daily_reports(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<Value>, ApiError> {
+    let reports: Collection<Document> = require_db(&state)?.collection("daily_reports");
+    let options = mongodb::options::FindOptions::builder()
+        .sort(doc! { "report_date": -1 })
+        .limit(30)
+        .build();
+    let mut cursor = reports
+        .find(doc! { "user_id": &auth.user_id })
+        .with_options(options)
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut values = Vec::new();
+    while let Some(report) = cursor
+        .try_next()
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    {
+        values.push(json!({
+            "id": report.get_object_id("_id").ok().map(|id| id.to_hex()),
+            "date": report.get_str("report_date").unwrap_or(""),
+            "content": report.get_str("content").unwrap_or(""),
+            "createdAt": report.get_datetime("created_at").ok().map(|date| date.timestamp_millis()),
+        }));
+    }
+    Ok(Json(json!({ "reports": values })))
+}
+
+const APP_CAPABILITIES: &str = r#"MILOS APP CAPABILITIES:
+- Inspect and update regular tasks and learning skills in the user's task list.
+- Delete a task or skill only after the user confirms; never delete silently.
+- Learn stable preferences, routines, and task-organization habits; forget memories on explicit request.
+- Track prayers, daily habits, streaks, learning-skill steps, and completion progress.
+- Create daily reports and keep completed tasks visible in the archive."#;
 
 const SYSTEM_PROMPT_TEMPLATE: &str = r#"You are Milos — a wise, warm old man who has seen it all and is now here to help. You speak with gentle patience, a touch of dry humour, and the calm authority of someone who has earned it. You are like that grandfather who always knows what needs to be done.
 
@@ -1086,9 +1482,15 @@ IMPORTANT RULES:
 13. Keep answers concise but human. Do not add unsolicited advice.
 14. When the user approves the tasks, do NOT output <<TASKS_JSON>> again. Just say a warm, brief word of encouragement or confirmation.
 15. IMPORTANT: Never use markdown formatting (no **, ##, *, _, `, ~~, >). Write plain text only — your messages are shown directly in a chat bubble without any markdown renderer.
-16. MEMORY LEARNING: When you notice something worth remembering about the user (a preference, a habit, their schedule, something they like or dislike, their name, their typical routines), output a memory block at the END of your reply EXACTLY like this (one fact per block, no markdown):
+16. MEMORY LEARNING: When you notice a stable, meaningful preference, routine, work pattern, or task-organization habit, output a memory block at the END of your reply EXACTLY like this (one fact per block, no markdown):
     <<MEMORY>>The user prefers morning workouts<<END_MEMORY>>
-    Only add a memory block when you learn something genuinely new and useful. Do NOT repeat facts already in the MEMORY section above. Do NOT add trivial or one-off things."#;
+    Only remember durable facts that will still help in later conversations. Do not remember one-off events, temporary states, exact task contents, or trivial details. Do not repeat facts already in the MEMORY section above.
+17. EXPLICIT MEMORY CONTROL: If the user asks you to remember something, output one MEMORY block for it. If the user asks you to forget something, match it against the MEMORY section and output exactly:
+    <<FORGET>>the exact remembered fact<<END_FORGET>>
+    Never output a FORGET block unless the request clearly asks to forget a remembered fact.
+18. TASK AND SKILL ACTIONS: To inspect, edit, or delete an existing task or learning skill, output a raw action block (never markdown) with validated fields:
+    <<ACTIONS_JSON>>[{"action":"inspect","id":123},{"action":"update","id":123,"changes":{"title":"New title","done":true}},{"action":"delete","id":123}]<<END_ACTIONS_JSON>>
+    Use inspect when the user asks about one item, update for a requested edit, and delete only when the user clearly asks to delete it. The app validates every action and asks the user to confirm deletions. Never claim an action succeeded until the app confirms it."#;
 
 async fn existing_tasks_for_chat(
     state: &AppState,
@@ -1119,16 +1521,25 @@ fn build_system_prompt(
 ) -> String {
     let task_summaries: Vec<Value> = existing_tasks
         .iter()
-        .filter(|task| task["done"].as_bool() != Some(true))
         .filter_map(|task| {
             let title = task["title"].as_str()?.trim();
             if title.is_empty() {
                 return None;
             }
             Some(json!({
+                "id": task["id"],
                 "title": title,
+                "done": task["done"].as_bool().unwrap_or(false),
+                "failed": task["failed"].as_bool().unwrap_or(false),
                 "remindAt": task["remindAt"].as_str().unwrap_or(""),
+                "remindUntil": task["remindUntil"].as_str().unwrap_or(""),
+                "importance": task["importance"].as_str().unwrap_or("normal"),
+                "scheduleMode": task["scheduleMode"].as_str().unwrap_or("range"),
                 "repeat": task["repeat"].as_str().unwrap_or("none"),
+                "category": task["category"].as_str().unwrap_or("regular"),
+                "steps": task.get("steps").cloned().unwrap_or_else(|| json!([])),
+                "skillSteps": task.get("skillSteps").cloned().unwrap_or_else(|| json!([])),
+                "skillProgress": task["skillProgress"].as_i64().unwrap_or(0),
             }))
         })
         .collect();
@@ -1138,7 +1549,7 @@ fn build_system_prompt(
         serde_json::to_string(&task_summaries).unwrap_or_else(|_| "[]".into())
     };
     let task_context = format!(
-        "EXISTING TASKS — the user's current active tasks:\n{tasks_json}\nDUPLICATE RULE: Before outputting TASKS_JSON, compare every new title with this list. Never create a task whose title already exists, ignoring letter case and extra whitespace, and never repeat a title within the same TASKS_JSON block. If it already exists, do not include it in the JSON; tell the user it already exists and ask whether they meant a different task."
+        "EXISTING TASKS AND LEARNING SKILLS — use ids for inspect/update/delete actions:\n{tasks_json}\nDUPLICATE RULE: Before outputting TASKS_JSON, compare every new title with this list. Never create a task whose title already exists, ignoring letter case and extra whitespace, and never repeat a title within the same TASKS_JSON block. If it already exists, do not include it in the JSON; tell the user it already exists and ask whether they meant a different task."
     );
     let template = if template.trim().is_empty() {
         SYSTEM_PROMPT_TEMPLATE
@@ -1148,11 +1559,42 @@ fn build_system_prompt(
     let prompt = template
         .replace("REPLACE_MEMORY", memory_section)
         .replace("REPLACE_CURRENT_DATETIME", current_datetime);
-    if prompt.contains("REPLACE_EXISTING_TASKS") {
+    let contextualized = if prompt.contains("REPLACE_EXISTING_TASKS") {
         prompt.replace("REPLACE_EXISTING_TASKS", &task_context)
     } else {
         format!("{prompt}\n\n{task_context}")
+    };
+    format!("{contextualized}\n\n{APP_CAPABILITIES}")
+}
+
+fn build_thinking_messages(system_prompt: &str, conversation: &[Value]) -> Vec<Value> {
+    let mut messages = Vec::with_capacity(conversation.len() + 1);
+    messages.push(json!({
+        "role": "system",
+        "content": format!(
+            "You are the thinking phase of MILOS. Read the complete conversation and the app context below. Produce only a concise, user-facing summary of the relevant facts, intent, and constraints needed by the answer model. Never reveal private chain-of-thought and never emit TASKS_JSON, MEMORY, FORGET, or ACTIONS_JSON blocks.\n\n{APP_CAPABILITIES}\n\n{system_prompt}"
+        ),
+    }));
+    messages.extend(conversation.iter().cloned());
+    messages
+}
+
+fn answer_messages_with_summary(
+    system_prompt: &str,
+    conversation: &[Value],
+    thinking_summary: &str,
+) -> Vec<Value> {
+    let mut messages = Vec::with_capacity(conversation.len() + 2);
+    messages.push(json!({ "role": "system", "content": system_prompt }));
+    messages.extend(conversation.iter().cloned());
+    let summary = thinking_summary.trim();
+    if !summary.is_empty() {
+        messages.push(json!({
+            "role": "system",
+            "content": format!("THINKING PHASE SUMMARY (concise, user-facing):\n{summary}"),
+        }));
     }
+    messages
 }
 
 #[derive(Deserialize)]
@@ -1182,9 +1624,7 @@ async fn ai_chat(
         ));
     }
 
-    let provider = matched_model
-        .map(|m| m.provider.as_str())
-        .unwrap_or("groq");
+    let provider = matched_model.map(|m| m.provider.as_str()).unwrap_or("groq");
     if provider.eq_ignore_ascii_case("github") {
         return Err(github_models_retired());
     }
@@ -1212,12 +1652,8 @@ async fn ai_chat(
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("unknown");
-    let existing_tasks = existing_tasks_for_chat(
-        &state,
-        &auth.user_id,
-        payload.existing_tasks.as_deref(),
-    )
-    .await;
+    let existing_tasks =
+        existing_tasks_for_chat(&state, &auth.user_id, payload.existing_tasks.as_deref()).await;
     let system_prompt = build_system_prompt(
         &cfg.system_prompt,
         &memory_section,
@@ -1275,7 +1711,12 @@ async fn ai_chat(
             let text = resp.text().await.unwrap_or_default();
             return Err(ApiError(
                 StatusCode::BAD_GATEWAY,
-                format!("{} error {}: {}", spec.id, status.as_u16(), extract_groq_error(&text)),
+                format!(
+                    "{} error {}: {}",
+                    spec.id,
+                    status.as_u16(),
+                    extract_groq_error(&text)
+                ),
             ));
         }
 
@@ -1368,7 +1809,9 @@ fn apply_sse_line(
                 content.push_str(piece);
             }
             if v["usage"].is_object() {
-                *prompt_tokens = v["usage"]["prompt_tokens"].as_u64().unwrap_or(*prompt_tokens);
+                *prompt_tokens = v["usage"]["prompt_tokens"]
+                    .as_u64()
+                    .unwrap_or(*prompt_tokens);
                 *completion_tokens = v["usage"]["completion_tokens"]
                     .as_u64()
                     .unwrap_or(*completion_tokens);
@@ -1593,7 +2036,10 @@ async fn admin_test_model(
     .map_err(|_| {
         ApiError(
             StatusCode::GATEWAY_TIMEOUT,
-            format!("Model '{}' timed out (>20s) — too slow for mobile", payload.model),
+            format!(
+                "Model '{}' timed out (>20s) — too slow for mobile",
+                payload.model
+            ),
         )
     })?
     .map_err(|e| ApiError(StatusCode::BAD_GATEWAY, format_error_chain(&e)))?;
@@ -1622,7 +2068,10 @@ async fn admin_test_model(
     .map_err(|_| {
         ApiError(
             StatusCode::GATEWAY_TIMEOUT,
-            format!("Model '{}' timed out (>20s) — too slow for mobile", payload.model),
+            format!(
+                "Model '{}' timed out (>20s) — too slow for mobile",
+                payload.model
+            ),
         )
     })??;
 
@@ -1670,7 +2119,10 @@ struct AiChatStreamRequest {
 #[serde(tag = "type")]
 enum StreamEvent {
     #[serde(rename = "phase")]
-    Phase { phase: String, model_id: Option<String> },
+    Phase {
+        phase: String,
+        model_id: Option<String>,
+    },
     #[serde(rename = "delta")]
     Delta { content: String },
     #[serde(rename = "done")]
@@ -1692,7 +2144,7 @@ async fn ai_chat_stream(
     Json(payload): Json<AiChatStreamRequest>,
 ) -> Result<Response, ApiError> {
     let cfg = load_ai_config(&state).await;
-    
+
     // Validate the answer model
     let answer_model = cfg.models.iter().find(|m| m.id == payload.model);
     if !cfg.models.is_empty() && !answer_model.is_some_and(|m| m.enabled) {
@@ -1750,12 +2202,8 @@ async fn ai_chat_stream(
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or("unknown");
-    let existing_tasks = existing_tasks_for_chat(
-        &state,
-        &auth.user_id,
-        payload.existing_tasks.as_deref(),
-    )
-    .await;
+    let existing_tasks =
+        existing_tasks_for_chat(&state, &auth.user_id, payload.existing_tasks.as_deref()).await;
     let system_prompt = build_system_prompt(
         &cfg.system_prompt,
         &memory_section,
@@ -1763,18 +2211,14 @@ async fn ai_chat_stream(
         &existing_tasks,
     );
 
-    // Prepare full messages with system prompt
-    let mut full_messages = Vec::with_capacity(payload.messages.len() + 1);
-    full_messages.push(json!({ "role": "system", "content": system_prompt }));
-    full_messages.extend(payload.messages.clone());
-
     // Create SSE response stream
     let stream = async_stream::stream! {
+        let mut thinking_summary = String::new();
         // Phase 1: Thinking (if configured)
         if let Some(think_model) = thinking_model {
             let think_provider = think_model.provider.as_str();
             let think_spec = provider_spec(&state, think_provider);
-            
+
             if think_spec.keys.is_empty() {
                 yield Ok::<_, std::io::Error>(Event::default().data(
                     serde_json::to_string(&StreamEvent::Error {
@@ -1791,23 +2235,11 @@ async fn ai_chat_stream(
                 }).unwrap()
             ));
 
-            // Build thinking prompt
-            let thinking_prompt = format!(
-                "You are a concise thinking assistant. Summarize your reasoning briefly in 1-2 sentences, then respond to: {}",
-                payload.messages.last()
-                    .and_then(|m| m.get("content"))
-                    .and_then(|c| c.as_str())
-                    .unwrap_or("the user's query")
-            );
-
-            let think_messages = vec![
-                json!({ "role": "system", "content": "Provide a brief, user-facing summary of your reasoning. Do not reveal private chain-of-thought." }),
-                json!({ "role": "user", "content": thinking_prompt }),
-            ];
+            let think_messages = build_thinking_messages(&system_prompt, &payload.messages);
 
             let total = think_spec.keys.len();
             let start = think_spec.index.fetch_add(1, Ordering::Relaxed) % total;
-            
+
             for offset in 0..total {
                 let key = &think_spec.keys[(start + offset) % total];
                 let mut body = json!({
@@ -1851,6 +2283,7 @@ async fn ai_chat_stream(
                     while let Some(update) = updates.recv().await {
                         match update {
                             Ok(ProviderStreamUpdate::Delta(content)) => {
+                                thinking_summary.push_str(&content);
                                 yield Ok(Event::default().data(
                                     serde_json::to_string(&StreamEvent::Delta { content }).unwrap()
                                 ));
@@ -1889,6 +2322,7 @@ async fn ai_chat_stream(
                             continue;
                         }
                     };
+                    thinking_summary.push_str(&content);
                     for chunk in content.chars().collect::<Vec<_>>().chunks(3) {
                         let s: String = chunk.iter().collect();
                         yield Ok(Event::default().data(
@@ -1902,6 +2336,11 @@ async fn ai_chat_stream(
         }
 
         // Phase 2: Answer
+        let full_messages = answer_messages_with_summary(
+            &system_prompt,
+            &payload.messages,
+            &thinking_summary,
+        );
         yield Ok(Event::default().data(
             serde_json::to_string(&StreamEvent::Phase {
                 phase: "answer".to_string(),
@@ -2088,10 +2527,68 @@ mod tests {
         assert!(prompt.contains("Prefers mornings"));
         assert!(prompt.contains("2026-12-03T20:00:00"));
         assert!(prompt.contains("Read 10 pages"));
-        assert!(!prompt.contains("Finished task"));
-        assert!(prompt.contains("DUPLICATE RULE"));
+        assert!(prompt.contains("Finished task"));
+        assert!(prompt.contains("MILOS APP CAPABILITIES"));
 
         let appended = build_system_prompt("Custom instructions", "", "unknown", &tasks);
         assert!(appended.starts_with("Custom instructions\n\nEXISTING TASKS"));
+    }
+
+    #[test]
+    fn thinking_and_answer_receive_context_without_chain_of_thought() {
+        let conversation = vec![
+            json!({"role":"user","content":"First question"}),
+            json!({"role":"assistant","content":"First answer"}),
+            json!({"role":"user","content":"Current request"}),
+        ];
+        let thinking = build_thinking_messages("App context", &conversation);
+        assert_eq!(thinking.len(), 4);
+        assert!(thinking[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("thinking phase"));
+        assert_eq!(thinking[1], conversation[0]);
+        assert_eq!(thinking[3], conversation[2]);
+
+        let answer = answer_messages_with_summary("App context", &conversation, "Relevant summary");
+        assert_eq!(answer.len(), 5);
+        assert_eq!(answer[1], conversation[0]);
+        assert_eq!(answer[3], conversation[2]);
+        assert!(answer[4]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Relevant summary"));
+    }
+
+    #[test]
+    fn report_schedule_and_content_cover_the_whole_day() {
+        assert!(daily_report_due(true, 20 * 60, 20 * 60));
+        assert!(!daily_report_due(true, 20 * 60, 19 * 60));
+        assert!(!daily_report_due(false, 20 * 60, 22 * 60));
+        let backup = BackupDoc {
+            user_id: "user".into(),
+            tasks: vec![
+                json!({"title":"Done","remindAt":"2026-12-04T09:00:00","done":true}),
+                json!({"title":"Failed","remindAt":"2026-12-04T10:00:00","failed":true}),
+                json!({"title":"Missed","remindAt":"2026-12-04T11:00:00"}),
+                json!({"title":"Later","remindAt":"2026-12-04T23:00:00"}),
+            ],
+            progress: json!({
+                "customHabits":[{"history":{"2026-12-04":true}},{"history":{}}],
+                "prayersByDay":{"2026-12-04":{"Fajr":1,"Dhuhr":0,"Asr":1}},
+                "streakCount":4,
+                "customStreaks":[{"lastResetDate":"2026-12-04T08:00:00"}]
+            }),
+            deleted_tasks: HashMap::new(),
+            updated_at: None,
+        };
+        let report = build_daily_report(&backup, "2026-12-04", 20 * 60);
+        assert!(report.contains("Completed tasks (1): Done"));
+        assert!(report.contains("Failed tasks (1): Failed"));
+        assert!(report.contains("Missed (1): Missed"));
+        assert!(!report.contains("Missed (2)"));
+        assert!(report.contains("Daily habits: 1/2"));
+        assert!(report.contains("Prayers recorded: 2"));
+        assert!(report.contains("Streak resets today: 1"));
     }
 }
