@@ -361,8 +361,6 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   int get _prayersDone =>
       _prayerCounts.values.where((count) => count > 0).length;
   int get _habitsDone => _habits.where((habit) => habit.isDoneToday()).length;
-  int get _dayTotal => _todayTotal + _habits.length;
-  int get _dayCompleted => _completed + _habitsDone;
 
   Task? get _focusTask {
     final pending =
@@ -726,14 +724,22 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
       rows.add(
         _ListRow.header(
-          DateSectionHeader(
-            title: sectionTitle,
-            count: tasks.length,
-            showDivider: !isFirstSection,
-            accentColor: accentColor,
-            // For overdue sections, offer a one-tap rollover to today.
-            onRollover: isOverdue ? () => _rolloverOverdue(tasks) : null,
-            rolloverLabel: _text('Move to Today', 'نقل إلى اليوم'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: DateSectionHeader(
+                  title: sectionTitle,
+                  count: tasks.length,
+                  showDivider: !isFirstSection,
+                  accentColor: accentColor,
+                  // For overdue sections, offer a one-tap rollover to today.
+                  onRollover: isOverdue ? () => _rolloverOverdue(tasks) : null,
+                  rolloverLabel: _text('Move to Today', 'نقل إلى اليوم'),
+                ),
+              ),
+            ),
           ),
         ),
       );
@@ -809,7 +815,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
         .length;
     final focusTask = _focusTask;
     final tomorrowTask = _tomorrowTask;
-    final progress = _dayTotal == 0 ? 0.0 : _dayCompleted / _dayTotal;
+    final progress = _todayTotal == 0 ? 0.0 : _completed / _todayTotal;
     return Scaffold(
       floatingActionButton: _currentTab == 0
           ? FloatingActionButton.extended(
@@ -1047,8 +1053,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
                 ),
                 const SizedBox(height: 12),
                 _ProgressPanel(
-                  completed: _dayCompleted,
-                  total: _dayTotal,
+                  completed: _completed,
+                  total: _todayTotal,
                   progress: progress,
                   arabic: _arabic,
                   streakCount: _streakCount,
@@ -1164,7 +1170,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
         final contentIndex = index - headerWidgets.length;
         if (contentIndex < taskRows.length) {
           final row = taskRows[contentIndex];
-          if (row.isHeader) return row.header;
+          if (row.isHeader) return row.header!;
           return Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 10),
             child: Center(
@@ -1186,7 +1192,7 @@ class _ListRow {
   const _ListRow.task(this.tile) : isHeader = false, header = null;
 
   final bool isHeader;
-  final DateSectionHeader? header;
+  final Widget? header;
   final TaskTile? tile;
 }
 
@@ -1386,8 +1392,8 @@ class _ProgressPanel extends StatelessWidget {
                           )
                         : _localized(
                             arabic,
-                            'Tasks and habits count together. Prayers keep separate progress.',
-                            'المهام والعادات تُحتسب معاً، وللصلوات تقدم منفصل.',
+                            'Only tasks count here. Habits and prayers have separate progress.',
+                            'تُحتسب المهام فقط هنا. للعادات والصلوات تقدم منفصل.',
                           ),
                     style: const TextStyle(fontSize: 11, color: _muted),
                   ),

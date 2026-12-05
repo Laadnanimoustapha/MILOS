@@ -57,6 +57,38 @@ void main() {
     }
   });
 
+  testWidgets('default habits do not create task progress for a new account', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    try {
+      SharedPreferences.setMockInitialValues({
+        'milos.update.last_check':
+            '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}',
+      });
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      await TaskStore().save([]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TodayPage(
+            language: AppLanguage.english,
+            onLanguageChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nothing added yet'), findsOneWidget);
+      expect(find.text('0 of 3 done today'), findsNothing);
+      expect(find.text('Reading Quran / Book'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets(
     'overall total excludes prayers but keeps separate prayer progress',
     (tester) async {
