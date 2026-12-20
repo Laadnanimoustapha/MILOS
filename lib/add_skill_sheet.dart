@@ -272,15 +272,9 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                               'e.g. Flutter Development, French, Guitar',
                               'مثال: تعلم فلاتر، اللغة الإنجليزية، العزف',
                             ),
-                            filled: true,
-                            fillColor: _paper,
                             prefixIcon: const Icon(
                               Icons.menu_book_rounded,
                               color: _teal,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
                             ),
                           ),
                         ),
@@ -449,12 +443,6 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                     'عنوان الخطوة (مثال: بناء الواجهة)',
                                   ),
                                   isDense: true,
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
-                                  ),
                                 ),
                                 onSubmitted: (_) => _addStep(),
                               ),

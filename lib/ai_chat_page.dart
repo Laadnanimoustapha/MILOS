@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_theme.dart';
 import 'chat_actions.dart';
 import 'chat_store.dart';
 import 'groq_service.dart';
@@ -13,6 +14,7 @@ import 'reminder_service.dart';
 import 'sync_service.dart';
 import 'task.dart';
 import 'task_store.dart';
+import 'ui_kit.dart';
 import 'auth_service.dart';
 
 // ---------------------------------------------------------------------------
@@ -328,16 +330,7 @@ class _AiChatPageState extends State<AiChatPage> {
     return Scaffold(
       backgroundColor: _paper,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Milos',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: _ink,
-          ),
-        ),
+        title: const Text('Milos'),
         leading: _active != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded, color: _ink),
@@ -416,46 +409,22 @@ class _SessionList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (sessions.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 52,
-              color: _teal,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: EmptyState(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: _chatText(arabic, 'No chats yet', 'لا توجد محادثات بعد'),
+            message: _chatText(
+              arabic,
+              'Milos is waiting. Start a conversation.',
+              'ميلوس في انتظارك. ابدأ محادثة.',
             ),
-            const SizedBox(height: 16),
-            Text(
-              _chatText(arabic, 'No chats yet', 'لا توجد محادثات بعد'),
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _chatText(
-                arabic,
-                'Milos is waiting. Start a conversation.',
-                'ميلوس في انتظارك. ابدأ محادثة.',
-              ),
-              style: TextStyle(fontSize: 13, color: _muted),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
+            action: FilledButton.icon(
               onPressed: onNew,
               icon: const Icon(Icons.add),
               label: Text(_chatText(arabic, 'New chat', 'محادثة جديدة')),
-              style: FilledButton.styleFrom(
-                backgroundColor: _teal,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
             ),
-          ],
+          ),
         ),
       );
     }
@@ -1777,8 +1746,8 @@ class _InputBar extends StatelessWidget {
         bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 10 : 14,
       ),
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE9EFED))),
+        color: kWhite,
+        border: Border(top: BorderSide(color: kBorder)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1787,7 +1756,7 @@ class _InputBar extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(maxHeight: 120),
               decoration: BoxDecoration(
-                color: _paper,
+                color: kPaper,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: TextField(

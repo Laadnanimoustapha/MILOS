@@ -94,7 +94,7 @@ class SectionHeader extends StatelessWidget {
             style: AppText.section,
           ),
         ),
-        if (trailing case final trailing?) trailing,
+        ?trailing,
       ],
     ),
   );

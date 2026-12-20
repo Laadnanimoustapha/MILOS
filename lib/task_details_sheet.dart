@@ -395,12 +395,6 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                         ),
                         decoration: InputDecoration(
                           labelText: _t('Title', 'العنوان'),
-                          filled: true,
-                          fillColor: _paper,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
                         ),
                         onSubmitted: (_) => _saveDetails(),
                       ),
