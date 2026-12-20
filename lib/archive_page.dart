@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'task.dart';
 import 'ui_kit.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
-const _red = Color(0xFFE74C3C);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
+const _red = kDanger;
 
 /// Displays all tasks where task.done == true or task.failed == true.
 /// Reached via Navigator.push from TodayPage.

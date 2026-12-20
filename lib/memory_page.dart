@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'memory_store.dart';
 import 'ui_kit.dart';
@@ -7,10 +8,10 @@ import 'sync_service.dart';
 // ---------------------------------------------------------------------------
 // Colour tokens (match the rest of the app)
 // ---------------------------------------------------------------------------
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 // ---------------------------------------------------------------------------
 // MemoryPage — lets the user view and delete what Milos remembers about them.

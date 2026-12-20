@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'habit_store.dart';
 import 'sync_service.dart';
 import 'ui_kit.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 class HabitsPage extends StatefulWidget {
   const HabitsPage({super.key, required this.arabic});

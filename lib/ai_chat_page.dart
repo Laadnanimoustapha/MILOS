@@ -98,10 +98,10 @@ String _stripLiveSpecialBlocks(String reply) {
   return visible;
 }
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 String _chatText(bool arabic, String english, String arabicText) =>
     arabic ? arabicText : english;
 
