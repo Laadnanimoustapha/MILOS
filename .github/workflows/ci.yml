@@ -39,8 +39,9 @@ jobs:
           with open("test.log", errors="replace") as fh:
               lines = fh.read().splitlines()
 
-          # Expanded reporter: failing tests end with " [E]"; their detail
-          # lines are indented and run until the next "MM:SS +N [-M]:" line.
+          # Expanded reporter: failing tests end with " [E]". The exception
+          # block prints ABOVE that line; detail continues below until the
+          # next "MM:SS +N [-M]:" line.
           next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
           failures = []
           i = 0
@@ -48,12 +49,13 @@ jobs:
               if lines[i].rstrip().endswith("[E]"):
                   name = re.sub(r"^\d\d:\d\d \+\d+(?: -\d+)?:\s*", "", lines[i])
                   name = name[:-3].strip()
+                  before = [l.strip() for l in lines[max(0, i - 70):i] if l.strip()]
                   detail = []
                   j = i + 1
                   while j < len(lines) and not next_run.match(lines[j]):
                       detail.append(lines[j].strip())
                       j += 1
-                  failures.append((name, detail))
+                  failures.append((name, before + detail))
                   i = j
               else:
                   i += 1
@@ -63,9 +65,13 @@ jobs:
           print(f"last line: {lines[-1] if lines else '<empty>'}")
 
           for name, detail in failures:
-              msg = " ‖ ".join(d for d in detail if d)[:1500] or "see test log"
               safe = name.replace("%", "%25").replace("\n", "%0A")
-              print(f"::error title=TEST FAILED {safe}::{msg}")
+              text = " ‖ ".join(d for d in detail if d)
+              if len(text) > 4000:
+                  print(f"::error title=TEST FAILED {safe} (1/2)::" + text[:4000])
+                  print(f"::error title=TEST FAILED {safe} (2/2)::" + text[4000:8000])
+              else:
+                  print(f"::error title=TEST FAILED {safe}::{text}")
 
           if failed and int(failed.group(1)) > 0:
               raise SystemExit(1)
