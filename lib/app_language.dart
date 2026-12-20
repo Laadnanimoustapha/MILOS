@@ -255,7 +255,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFE74C3C),
+              backgroundColor: kDanger,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t('Clear my data', 'مسح بياناتي')),
@@ -280,7 +280,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFFE74C3C),
+            backgroundColor: kDanger,
             content: Text(
               _t(
                 'Could not clear server data: $e',
@@ -350,9 +350,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    const teal = Color(0xFF4CAF9E);
-    const ink = Color(0xFF253533);
-    const muted = Color(0xFF82908D);
+    const teal = kTeal;
+    const ink = kInk;
+    const muted = kMuted;
 
     return Scaffold(
       appBar: AppBar(title: Text(_t('Settings', 'الإعدادات'))),
@@ -474,12 +474,6 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                             )
                           : const Icon(Icons.system_update_rounded, size: 18),
                       label: Text(_t('Check for Updates', 'البحث عن تحديث')),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: teal,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
                     ),
                   ),
                   if (_checkedOnce && !_checking) ...[
@@ -507,10 +501,10 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4EC),
+                          color: kAmberSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: const Color(0xFFE07A30)
+                            color: kOrange
                                 .withValues(alpha: 0.4),
                           ),
                         ),
@@ -522,7 +516,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFC36E36),
+                                color: kOrange,
                               ),
                             ),
                             if (_updateInfo!.releaseNotes.isNotEmpty) ...[
@@ -546,7 +540,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE07A30),
+                                  color: kOrange,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
@@ -650,7 +644,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         SyncService.lastError!,
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFFE74C3C),
+                          color: kDanger,
                         ),
                       ),
                     ),
@@ -665,17 +659,17 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFFE74C3C),
+                                color: kDanger,
                               ),
                             )
                           : const Icon(
                               Icons.delete_forever_rounded,
-                              color: Color(0xFFE74C3C),
+                              color: kDanger,
                             ),
                       label: Text(
                         _t('Clear my data', 'مسح بياناتي'),
                         style: const TextStyle(
-                          color: Color(0xFFE74C3C),
+                          color: kDanger,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
