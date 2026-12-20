@@ -31,51 +31,52 @@ jobs:
 
       - name: Run tests
         run: |
-          flutter test --no-pub -r json > test-events.json 2>&1 || true
+          flutter test --no-pub -r expanded > test.log 2>&1 || true
+          tail -5 test.log
           python3 - <<'PY'
-          import json
+          import re
 
-          names = {}
-          errors = []
-          counts = {"success": 0, "failure": 0, "error": 0}
-          with open("test-events.json") as fh:
-              for line in fh:
-                  line = line.strip()
-                  if not line.startswith("{"):
-                      continue
-                  try:
-                      ev = json.loads(line)
-                  except json.JSONDecodeError:
-                      continue
-                  t = ev.get("type")
-                  if t == "testStart":
-                      test = ev.get("test", {})
-                      names[test.get("id")] = test.get("name", "?")
-                  elif t == "testDone":
-                      if ev.get("hidden"):
-                          continue
-                      res = ev.get("result", "success")
-                      counts[res] = counts.get(res, 0) + 1
-                  elif t == "error":
-                      errors.append(ev)
+          with open("test.log", errors="replace") as fh:
+              lines = fh.read().splitlines()
 
-          total = sum(counts.values())
-          failed = total - counts.get("success", 0)
-          print(f"tests: {total} total, {counts.get('success', 0)} passed, {failed} failed")
-          for ev in errors:
-              name = names.get(ev.get("testID"), "?")
-              err = (ev.get("error") or "").strip().splitlines()
-              first = err[0] if err else "unknown error"
-              detail = " | ".join(l.strip() for l in err[:6])
-              print(f"::error title=TEST FAILED {name}::{detail}")
-          if failed:
+          # Expanded reporter: failing tests end with " [E]"; their detail
+          # lines are indented and run until the next "MM:SS +N [-M]:" line.
+          next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
+          failures = []
+          i = 0
+          while i < len(lines):
+              if lines[i].rstrip().endswith("[E]"):
+                  name = re.sub(r"^\d\d:\d\d \+\d+(?: -\d+)?:\s*", "", lines[i])
+                  name = name[:-3].strip()
+                  detail = []
+                  j = i + 1
+                  while j < len(lines) and not next_run.match(lines[j]):
+                      detail.append(lines[j].strip())
+                      j += 1
+                  failures.append((name, detail))
+                  i = j
+              else:
+                  i += 1
+
+          passed = re.search(r"(\d+) tests passed", lines[-1] if lines else "")
+          failed = re.search(r"(\d+) failed", lines[-1] if lines else "")
+          print(f"last line: {lines[-1] if lines else '<empty>'}")
+
+          for name, detail in failures:
+              msg = " ‖ ".join(d for d in detail if d)[:1500] or "see test log"
+              safe = name.replace("%", "%25").replace("\n", "%0A")
+              print(f"::error title=TEST FAILED {safe}::{msg}")
+
+          if failed and int(failed.group(1)) > 0:
+              raise SystemExit(1)
+          if not passed:
               raise SystemExit(1)
           PY
 
-      - name: Upload test events
+      - name: Upload test log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-events
-          path: test-events.json
+          name: test-log
+          path: test.log
           retention-days: 7
