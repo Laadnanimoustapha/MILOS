@@ -146,7 +146,10 @@ class EmptyState extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 13, height: 1.45, color: kMuted),
         ),
-        if (action != null) ...[const SizedBox(height: Gap.lg), action!],
+        if (action case final action?) ...[
+          const SizedBox(height: Gap.lg),
+          action,
+        ],
       ],
     ),
   );

@@ -302,7 +302,7 @@ abstract final class MilosTheme {
               ? kTeal
               : kWhite,
         ),
-        checkColor: kWhite,
+        checkColor: const WidgetStatePropertyAll(kWhite),
         side: const BorderSide(color: kBorder, width: 1.6),
         shape: const CircleBorder(),
       ),
@@ -315,7 +315,7 @@ abstract final class MilosTheme {
         thumbColor: const WidgetStatePropertyAll(kWhite),
       ),
       popupMenuTheme: const PopupMenuThemeData(
-        backgroundColor: kWhite,
+        color: kWhite,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
