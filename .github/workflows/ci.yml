@@ -146,8 +146,7 @@ jobs:
           flutter pub get
           set +e
           flutter build apk --release --split-per-abi --target-platform android-arm64 \
-            --obfuscate --split-debug-info=build/debug-info --tree-shake-icons \
-            --analyze-size > ../size-base.log 2>&1
+            --tree-shake-icons --analyze-size > ../size-base.log 2>&1
           echo "BASE_EXIT=$?" >> "$GITHUB_ENV"
           set -e
           APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1 || true)
@@ -160,8 +159,7 @@ jobs:
           flutter pub get
           set +e
           flutter build apk --release --split-per-abi --target-platform android-arm64 \
-            --obfuscate --split-debug-info=build/debug-info --tree-shake-icons \
-            --analyze-size > ../size-head.log 2>&1
+            --tree-shake-icons --analyze-size > ../size-head.log 2>&1
           echo "HEAD_EXIT=$?" >> "$GITHUB_ENV"
           set -e
           APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1 || true)
