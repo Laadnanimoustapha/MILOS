@@ -99,6 +99,16 @@ jobs:
               raise SystemExit(1)
           PY
 
+      - name: Show dependency tree
+        if: always()
+        run: |
+          flutter pub deps --style=compact > deps.log 2>&1 || true
+          python3 - <<'PY'
+          lines = [l.rstrip() for l in open("deps.log", errors="replace")]
+          body = " ‖ ".join(l for l in lines if l.strip())[:3000]
+          print("::notice title=flutter pub deps::" + body)
+          PY
+
       - name: Upload test log
         if: always()
         uses: actions/upload-artifact@v4
@@ -106,3 +116,75 @@ jobs:
           name: test-log
           path: test.log
           retention-days: 7
+
+  size:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out base commit
+        uses: actions/checkout@v4
+        with:
+          ref: 5dc393607874ff05f957d666cd1319e0be15db24
+          path: base
+
+      - name: Check out redesign branch
+        uses: actions/checkout@v4
+        with:
+          ref: arena/31857bd9-milos
+          path: head
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Build base APK (before)
+        working-directory: base
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --obfuscate --split-debug-info=build/debug-info --tree-shake-icons \
+            --analyze-size > ../size-base.log 2>&1 || true
+          APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1)
+          echo "BASE_BYTES=$(stat -c %s "$APK" 2>/dev/null || echo 0)" >> "$GITHUB_ENV"
+          echo "BASE_APK=$(basename "$APK" 2>/dev/null || echo missing)" >> "$GITHUB_ENV"
+
+      - name: Build head APK (after)
+        working-directory: head
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --obfuscate --split-debug-info=build/debug-info --tree-shake-icons \
+            --analyze-size > ../size-head.log 2>&1 || true
+          APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1)
+          echo "HEAD_BYTES=$(stat -c %s "$APK" 2>/dev/null || echo 0)" >> "$GITHUB_ENV"
+          echo "HEAD_APK=$(basename "$APK" 2>/dev/null || echo missing)" >> "$GITHUB_ENV"
+
+      - name: Annotate sizes
+        run: |
+          python3 - <<'PY'
+          import os
+
+          def mb(n):
+              return f"{int(n) / 1048576:.2f} MB ({n} bytes)"
+
+          base = int(os.environ.get("BASE_BYTES") or 0)
+          head = int(os.environ.get("HEAD_BYTES") or 0)
+          delta = head - base
+          sign = "+" if delta >= 0 else "-"
+          print(f"::notice title=Size report::BEFORE {mb(base)} -> AFTER {mb(head)} "
+                f"({sign}{abs(delta) / 1048576:.2f} MB, {sign}{abs(delta)} bytes)")
+          for name in ("base", "head"):
+              try:
+                  lines = [l.rstrip() for l in open(f"size-{name}.log", errors="replace")]
+              except OSError:
+                  continue
+              interesting = [l for l in lines if any(
+                  k in l.lower() for k in
+                  ("total", "apk", "dart", "kernel", "assets", "libapp", "built "))]
+              body = " ‖ ".join(l.strip() for l in interesting if l.strip())[:3500]
+              print(f"::notice title=size analysis ({name})::{body}")
+          PY
+          test "$BASE_BYTES" != "0" && test "$HEAD_BYTES" != "0"
