@@ -73,9 +73,10 @@ jobs:
               else:
                   print(f"::error title=TEST FAILED {safe}::{text}")
 
-          if failed and int(failed.group(1)) > 0:
-              raise SystemExit(1)
-          if not passed:
+          bad = (failed and int(failed.group(1)) > 0) or not passed
+          if bad:
+              tail = " ‖ ".join(l.strip() for l in lines[-25:] if l.strip())
+              print("::error title=test log tail::" + tail[:4500])
               raise SystemExit(1)
           PY
 
