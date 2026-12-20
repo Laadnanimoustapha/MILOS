@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'memory_store.dart';
+import 'ui_kit.dart';
 import 'sync_service.dart';
 
 // ---------------------------------------------------------------------------
@@ -87,13 +88,7 @@ class _MemoryPageState extends State<MemoryPage> {
     return Scaffold(
       backgroundColor: _paper,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _ink,
-        elevation: 0,
-        title: Text(
-          _t("Milos's Memory", 'ذاكرة ميلوس'),
-          style: const TextStyle(fontWeight: FontWeight.w700, color: _ink),
-        ),
+        title: Text(_t("Milos's Memory", 'ذاكرة ميلوس')),
         actions: [
           if (_memories.isNotEmpty)
             IconButton(
@@ -233,31 +228,16 @@ class _EmptyMemory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.psychology_outlined, size: 56, color: _teal),
-            const SizedBox(height: 16),
-            Text(
-              arabic
-                  ? 'ميلوس لم يتعلم شيئاً بعد'
-                  : 'Milos hasn\'t learned anything yet',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              arabic ? 'تحدث مع ميلوس وسيتذكر تفضيلاتك وعاداتك تلقائياً.' : 'Chat with Milos and he will start remembering your preferences and habits automatically.',
-              style: const TextStyle(fontSize: 13, color: _muted, height: 1.5),
-              textAlign: TextAlign.center,
-            ),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: EmptyState(
+          icon: Icons.psychology_outlined,
+          title: arabic
+              ? 'ميلوس لم يتعلم شيئاً بعد'
+              : 'Milos hasn\'t learned anything yet',
+          message: arabic
+              ? 'تحدث مع ميلوس وسيتذكر تفضيلاتك وعاداتك تلقائياً.'
+              : 'Chat with Milos and he will start remembering your preferences and habits automatically.',
         ),
       ),
     );

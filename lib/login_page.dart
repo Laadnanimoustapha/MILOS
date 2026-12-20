@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'auth_service.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -141,12 +142,6 @@ class _LoginPageState extends State<LoginPage> {
                       decoration: InputDecoration(
                         labelText: _t('Email', 'البريد الإلكتروني'),
                         prefixIcon: const Icon(Icons.email_outlined, color: _teal),
-                        filled: true,
-                        fillColor: _paper,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
-                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -165,12 +160,6 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           onPressed: () => setState(() => _obscure = !_obscure),
                         ),
-                        filled: true,
-                        fillColor: _paper,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
-                        ),
                       ),
                     ),
                     if (_error != null) ...[
@@ -178,7 +167,7 @@ class _LoginPageState extends State<LoginPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFDECEC),
+                          color: kDangerSoft,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -186,7 +175,7 @@ class _LoginPageState extends State<LoginPage> {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFFC0392B),
+                            color: kDanger,
                           ),
                         ),
                       ),
@@ -196,12 +185,6 @@ class _LoginPageState extends State<LoginPage> {
                       height: 48,
                       child: FilledButton(
                         onPressed: _loading ? null : _submit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _teal,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
                         child: _loading
                             ? const SizedBox(
                                 width: 18,
@@ -237,16 +220,6 @@ class _LoginPageState extends State<LoginPage> {
                         keyboardType: TextInputType.url,
                         decoration: InputDecoration(
                           hintText: AuthStore.defaultServerUrl,
-                          filled: true,
-                          fillColor: _paper,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
                         ),
                       ),
                   ],

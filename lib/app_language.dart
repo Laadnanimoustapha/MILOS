@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
 import 'auth_service.dart';
 import 'daily_report_service.dart';
 import 'memory_page.dart';
@@ -38,38 +39,64 @@ class LanguageChoicePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.translate_rounded,
-              size: 56,
-              color: Color(0xFF4CAF9E),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Choose your language',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'اختر لغتك',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: () => onSelected(AppLanguage.english),
-              child: const Text('English'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => onSelected(AppLanguage.arabic),
-              child: const Text('العربية'),
-            ),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: const BoxDecoration(
+                  color: kTealSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.translate_rounded,
+                  size: 40,
+                  color: kTeal,
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Choose your language',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'اختر لغتك',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: kMuted,
+                ),
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => onSelected(AppLanguage.english),
+                  child: const Text('English'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: () => onSelected(AppLanguage.arabic),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kTealSoft,
+                    foregroundColor: kTeal,
+                  ),
+                  child: const Text('العربية'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
