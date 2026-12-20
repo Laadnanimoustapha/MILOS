@@ -255,18 +255,12 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                               'What would you like to do?',
                               'ما الذي ترغب في إنجازه؟',
                             ),
-                            filled: true,
-                            fillColor: _paper,
                             prefixIcon: const Icon(
                               Icons.edit_outlined,
                               color: _teal,
                             ),
                             contentPadding: const EdgeInsets.symmetric(
                               vertical: 17,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
                             ),
                           ),
                           onSubmitted: (_) => _save(),
@@ -413,15 +407,9 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           DropdownButtonFormField<TaskRepeat>(
                             initialValue: _repeat,
                             decoration: InputDecoration(
-                              filled: true,
-                              fillColor: _paper,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 12,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide.none,
                               ),
                             ),
                             items: [
@@ -467,13 +455,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                     initialValue: '$_customRepeatEvery',
                                     keyboardType: TextInputType.number,
                                     decoration: InputDecoration(
-                                      filled: true,
-                                      fillColor: _paper,
                                       isDense: true,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide.none,
-                                      ),
                                     ),
                                     onChanged: (value) => _customRepeatEvery =
                                         (int.tryParse(value) ?? 1)
@@ -487,15 +469,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                       DropdownButtonFormField<TaskRepeatUnit>(
                                         initialValue: _customRepeatUnit,
                                         decoration: InputDecoration(
-                                          filled: true,
-                                          fillColor: _paper,
                                           isDense: true,
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            borderSide: BorderSide.none,
-                                          ),
                                         ),
                                         items: [
                                           DropdownMenuItem(

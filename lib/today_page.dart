@@ -19,6 +19,7 @@ import 'task.dart';
 import 'task_details_sheet.dart';
 import 'task_list_widgets.dart';
 import 'task_store.dart';
+import 'ui_kit.dart';
 import 'update_service.dart';
 
 const _teal = kTeal;
@@ -821,9 +822,6 @@ Review the day honestly and suggest one small step for tomorrow.''';
           ? FloatingActionButton.extended(
               heroTag: 'add_fab',
               onPressed: _addTask,
-              backgroundColor: _teal,
-              foregroundColor: Colors.white,
-              elevation: 4,
               icon: const Icon(Icons.add_rounded),
               label: Text(
                 _text('Add', 'إضافة'),
@@ -833,8 +831,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
           : null,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Color(0xFFE9EFED))),
+          color: kWhite,
+          border: Border(top: BorderSide(color: kBorder)),
         ),
         child: NavigationBar(
           selectedIndex: _currentTab,
@@ -842,8 +840,6 @@ Review the day honestly and suggest one small step for tomorrow.''';
             setState(() => _currentTab = index);
             if (index == 0) _loadTasks();
           },
-          backgroundColor: Colors.white,
-          indicatorColor: const Color(0xFFDDF2ED),
           destinations: [
             NavigationDestination(
               icon: const Icon(
@@ -917,57 +913,44 @@ Review the day honestly and suggest one small step for tomorrow.''';
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _todayLabel,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.w700,
-                            color: _muted,
-                          ),
-                        ),
+                        Text(_todayLabel, style: AppText.overline),
                         const SizedBox(height: 5),
                         Text(
                           _greeting,
-                          style: const TextStyle(fontSize: 15, color: _ink),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: _ink,
+                          ),
                         ),
                       ],
                     ),
                     const Spacer(),
-                    // Archive button
-                    IconButton(
+                    // Quiet round icon buttons keep the header calm.
+                    _HeaderIcon(
                       tooltip: _text('Archive', 'الأرشيف'),
-                      icon: const Icon(
-                        Icons.inventory_2_outlined,
-                        color: _muted,
-                      ),
-                      onPressed: _openArchive,
+                      icon: Icons.inventory_2_outlined,
+                      onTap: _openArchive,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.settings_outlined, color: _muted),
-                      onPressed: _openSettings,
+                    const SizedBox(width: 6),
+                    _HeaderIcon(
+                      tooltip: _text('Settings', 'الإعدادات'),
+                      icon: Icons.settings_outlined,
+                      onTap: _openSettings,
                     ),
+                    const SizedBox(width: 6),
                     _MilosButton(onTap: _openMilos),
                   ],
                 ),
                 const Spacer(),
-                Text(
-                  _text('Today', 'اليوم'),
-                  style: const TextStyle(
-                    fontSize: 40,
-                    height: 1,
-                    letterSpacing: -1.6,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
+                Text(_text('Today', 'اليوم'), style: AppText.display),
                 const SizedBox(height: 8),
                 Text(
                   _text(
                     'A fresh page, at your own pace.',
                     'يوم جديد، على مهل.',
                   ),
-                  style: const TextStyle(fontSize: 13, color: _muted),
+                  style: AppText.caption.copyWith(fontSize: 13),
                 ),
                 const SizedBox(height: 22),
               ],
@@ -986,57 +969,44 @@ Review the day honestly and suggest one small step for tomorrow.''';
                 if (_pendingUpdate != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: Material(
-                      color: const Color(0xFFFFF4EC),
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        onTap: _openSettings,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                    child: AppCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      color: kAmberSoft,
+                      borderColor: const Color(0xFFF2D3BC),
+                      radius: AppRadius.md,
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.system_update_rounded,
+                            size: 18,
+                            color: kOrange,
                           ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: const Color(0xFFE07A30)
-                                  .withValues(alpha: 0.4),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _text(
+                                'MILOS v${_pendingUpdate!.version} is available → Settings',
+                                'يتوفر MILOS v${_pendingUpdate!.version} ← الإعدادات',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: kOrange,
+                              ),
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.system_update_rounded,
-                                size: 18,
-                                color: Color(0xFFC36E36),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _text(
-                                    'MILOS v${_pendingUpdate!.version} is available → Settings',
-                                    'يتوفر MILOS v${_pendingUpdate!.version} ← الإعدادات',
-                                  ),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFFC36E36),
-                                  ),
-                                ),
-                              ),
-                              GestureDetector(
-                                onTap: () =>
-                                    setState(() => _pendingUpdate = null),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
-                                  color: _muted,
-                                ),
-                              ),
-                            ],
+                          GestureDetector(
+                            onTap: () => setState(() => _pendingUpdate = null),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: _muted,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1061,55 +1031,35 @@ Review the day honestly and suggest one small step for tomorrow.''';
                   weekDots: _weekDots,
                 ),
                 const SizedBox(height: 25),
-                Row(
-                  children: [
-                    Text(
-                      _text('Your tasks', 'مهامك'),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.4,
-                        color: _ink,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5F2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _tasks.isEmpty
-                            ? _text('Start fresh', 'ابدأ الآن')
-                            : _text(
-                                '$pendingToday left',
-                                '$pendingToday متبقية',
-                              ),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: _teal,
+                SectionHeader(
+                  title: _text('Your tasks', 'مهامك'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppPill(
+                        child: Text(
+                          _tasks.isEmpty
+                              ? _text('Start fresh', 'ابدأ الآن')
+                              : _text(
+                                  '$pendingToday left',
+                                  '$pendingToday متبقية',
+                                ),
                         ),
                       ),
-                    ),
-                    const Spacer(),
-                    // "See archive" button
-                    GestureDetector(
-                      onTap: _openArchive,
-                      child: Text(
-                        _text('Archive', 'الأرشيف'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _muted,
+                      const SizedBox(width: 10),
+                      GestureDetector(
+                        onTap: _openArchive,
+                        child: Text(
+                          _text('Archive', 'الأرشيف'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _muted,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 13),
               ],
@@ -1225,11 +1175,11 @@ class _NextUpCard extends StatelessWidget {
           arabic ? HabitStore.prayerNamesAr[i] : HabitStore.prayerNames[i],
     ];
     return Material(
-      color: const Color(0xFFE8F5F2),
-      borderRadius: BorderRadius.circular(20),
+      color: kTealSoft,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           border: Border.all(color: const Color(0xFFD4EDE8)),
         ),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
@@ -1321,13 +1271,8 @@ class _ProgressPanel extends StatelessWidget {
   final List<bool> weekDots;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AppCard(
     padding: const EdgeInsets.all(17),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       children: [
         Row(
@@ -1491,32 +1436,13 @@ class _EmptyTasks extends StatelessWidget {
   const _EmptyTasks({required this.arabic});
   final bool arabic;
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
-    child: Column(
-      children: [
-        const Icon(Icons.check_circle_outline_rounded, color: _teal, size: 28),
-        const SizedBox(height: 8),
-        Text(
-          _localized(arabic, 'Your list is empty.', 'قائمتك فارغة.'),
-          style: const TextStyle(fontWeight: FontWeight.w700, color: _ink),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          _localized(
-            arabic,
-            'Tap New task to add your first one.',
-            'اضغط على «مهمة جديدة» لإضافة أول مهمة.',
-          ),
-          style: const TextStyle(fontSize: 12, color: _muted),
-        ),
-      ],
+  Widget build(BuildContext context) => EmptyState(
+    icon: Icons.check_circle_outline_rounded,
+    title: _localized(arabic, 'Your list is empty.', 'قائمتك فارغة.'),
+    message: _localized(
+      arabic,
+      'Tap New task to add your first one.',
+      'اضغط على «مهمة جديدة» لإضافة أول مهمة.',
     ),
   );
 }
@@ -1539,13 +1465,8 @@ class _EveningClose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String t(String en, String ar) => _localized(arabic, en, ar);
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE9EFED)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1635,6 +1556,38 @@ class _NotchClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+/// Round, quiet icon button used in the Today header.
+class _HeaderIcon extends StatelessWidget {
+  const _HeaderIcon({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 34,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: kTealSoft,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 18, color: _muted),
+      ),
+    ),
+  );
 }
 
 class _MilosButton extends StatelessWidget {

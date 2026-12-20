@@ -102,6 +102,12 @@ void main() {
 
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('0%'), findsOneWidget);
+
+    // SyncService.syncNow() arms a trailing 10s debounce timer whenever the
+    // task list reloads (e.g. returning from settings). Advance the fake
+    // clock past it so no timer outlives the widget tree.
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
   });
 
   test('AI task drafts skip active duplicates by normalized title', () {

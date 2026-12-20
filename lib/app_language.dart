@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
 import 'auth_service.dart';
 import 'daily_report_service.dart';
 import 'memory_page.dart';
@@ -38,38 +39,64 @@ class LanguageChoicePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.translate_rounded,
-              size: 56,
-              color: Color(0xFF4CAF9E),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Choose your language',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'اختر لغتك',
-              textDirection: TextDirection.rtl,
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 28),
-            FilledButton(
-              onPressed: () => onSelected(AppLanguage.english),
-              child: const Text('English'),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: () => onSelected(AppLanguage.arabic),
-              child: const Text('العربية'),
-            ),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration: const BoxDecoration(
+                  color: kTealSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.translate_rounded,
+                  size: 40,
+                  color: kTeal,
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Choose your language',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'اختر لغتك',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: kMuted,
+                ),
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => onSelected(AppLanguage.english),
+                  child: const Text('English'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: () => onSelected(AppLanguage.arabic),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kTealSoft,
+                    foregroundColor: kTeal,
+                  ),
+                  child: const Text('العربية'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -228,7 +255,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFE74C3C),
+              backgroundColor: kDanger,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(_t('Clear my data', 'مسح بياناتي')),
@@ -253,7 +280,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: const Color(0xFFE74C3C),
+            backgroundColor: kDanger,
             content: Text(
               _t(
                 'Could not clear server data: $e',
@@ -323,9 +350,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    const teal = Color(0xFF4CAF9E);
-    const ink = Color(0xFF253533);
-    const muted = Color(0xFF82908D);
+    const teal = kTeal;
+    const ink = kInk;
+    const muted = kMuted;
 
     return Scaffold(
       appBar: AppBar(title: Text(_t('Settings', 'الإعدادات'))),
@@ -447,12 +474,6 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                             )
                           : const Icon(Icons.system_update_rounded, size: 18),
                       label: Text(_t('Check for Updates', 'البحث عن تحديث')),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: teal,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
                     ),
                   ),
                   if (_checkedOnce && !_checking) ...[
@@ -480,10 +501,10 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4EC),
+                          color: kAmberSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: const Color(0xFFE07A30)
+                            color: kOrange
                                 .withValues(alpha: 0.4),
                           ),
                         ),
@@ -495,7 +516,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFFC36E36),
+                                color: kOrange,
                               ),
                             ),
                             if (_updateInfo!.releaseNotes.isNotEmpty) ...[
@@ -519,7 +540,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFE07A30),
+                                  color: kOrange,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
@@ -623,7 +644,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         SyncService.lastError!,
                         style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFFE74C3C),
+                          color: kDanger,
                         ),
                       ),
                     ),
@@ -638,17 +659,17 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFFE74C3C),
+                                color: kDanger,
                               ),
                             )
                           : const Icon(
                               Icons.delete_forever_rounded,
-                              color: Color(0xFFE74C3C),
+                              color: kDanger,
                             ),
                       label: Text(
                         _t('Clear my data', 'مسح بياناتي'),
                         style: const TextStyle(
-                          color: Color(0xFFE74C3C),
+                          color: kDanger,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

@@ -7,9 +7,6 @@ import 'login_page.dart';
 import 'reminder_service.dart';
 import 'today_page.dart';
 
-const _teal = kTeal;
-const _paper = kPaper;
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -61,12 +58,7 @@ class _MilosAppState extends State<MilosApp> {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Milos',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: _paper,
-      colorScheme: ColorScheme.fromSeed(seedColor: _teal),
-      fontFamily: 'Roboto',
-    ),
+    theme: MilosTheme.light(),
     builder: (context, child) => Directionality(
       textDirection: _language == AppLanguage.arabic
           ? TextDirection.rtl
@@ -75,7 +67,7 @@ class _MilosAppState extends State<MilosApp> {
     ),
     home: _loadingStartup
         ? const Scaffold(
-            body: Center(child: CircularProgressIndicator(color: _teal)),
+            body: Center(child: CircularProgressIndicator(color: kTeal)),
           )
         : _language == null
         ? LanguageChoicePage(onSelected: _setLanguage)

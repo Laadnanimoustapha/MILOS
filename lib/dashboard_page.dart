@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'add_skill_sheet.dart';
 import 'ai_chat_page.dart';
+import 'app_theme.dart';
 import 'habit_store.dart';
 import 'reminder_service.dart';
 import 'streak_store.dart';
@@ -11,11 +12,12 @@ import 'sync_service.dart';
 import 'task.dart';
 import 'task_details_sheet.dart';
 import 'task_store.dart';
+import 'ui_kit.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
@@ -304,23 +306,12 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
-              Text(
-                _t('Dashboard & Progress', 'لوحة التقدم والإحصائيات'),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.6,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _t(
+              PageHeader(
+                title: _t('Dashboard & Progress', 'لوحة التقدم والإحصائيات'),
+                subtitle: _t(
                   'Your life at a glance, monitored and analyzed.',
                   'نظرة شاملة على تقدمك والتزامك اليومي.',
                 ),
-                style: const TextStyle(fontSize: 13, color: _muted),
               ),
               const SizedBox(height: 18),
 
@@ -457,13 +448,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     int failed,
     int overdue,
     int pct,
-  ) => Container(
+  ) => AppCard(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -615,13 +601,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     final weekFailed = dayCounts.fold(0, (s, c) => s + c.failed);
     final weekPending = dayCounts.fold(0, (s, c) => s + c.pending);
 
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE9EFED)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -707,13 +688,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     );
   }
 
-  Widget _buildPrayersSummaryCard() => Container(
+  Widget _buildPrayersSummaryCard() => AppCard(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -797,13 +773,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     ),
   );
 
-  Widget _buildLifestyleHighlights(int prayersDone) => Container(
+  Widget _buildLifestyleHighlights(int prayersDone) => AppCard(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -941,13 +912,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
     ),
   );
 
-  Widget _buildLearningSection(List<Task> learningTasks) => Container(
+  Widget _buildLearningSection(List<Task> learningTasks) => AppCard(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

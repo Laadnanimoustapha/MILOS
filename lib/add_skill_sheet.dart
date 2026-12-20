@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'task.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 class AddSkillSheet extends StatefulWidget {
   const AddSkillSheet({super.key, required this.arabic, this.onBack});
@@ -272,15 +273,9 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                               'e.g. Flutter Development, French, Guitar',
                               'مثال: تعلم فلاتر، اللغة الإنجليزية، العزف',
                             ),
-                            filled: true,
-                            fillColor: _paper,
                             prefixIcon: const Icon(
                               Icons.menu_book_rounded,
                               color: _teal,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
                             ),
                           ),
                         ),
@@ -449,12 +444,6 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                     'عنوان الخطوة (مثال: بناء الواجهة)',
                                   ),
                                   isDense: true,
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
-                                  ),
                                 ),
                                 onSubmitted: (_) => _addStep(),
                               ),

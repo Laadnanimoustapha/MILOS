@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'habit_store.dart';
 import 'sync_service.dart';
+import 'ui_kit.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
 
 class HabitsPage extends StatefulWidget {
   const HabitsPage({super.key, required this.arabic});
@@ -225,23 +227,12 @@ class _HabitsPageState extends State<HabitsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
-              Text(
-                _t('Lifestyle & Habits', 'نمط الحياة والعادات'),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.6,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _t(
+              PageHeader(
+                title: _t('Lifestyle & Habits', 'نمط الحياة والعادات'),
+                subtitle: _t(
                   'Nurture discipline and consistency daily.',
                   'حافظ على الانضباط والالتزام يومياً.',
                 ),
-                style: const TextStyle(fontSize: 13, color: _muted),
               ),
               const SizedBox(height: 20),
 
@@ -262,13 +253,8 @@ class _HabitsPageState extends State<HabitsPage> {
     );
   }
 
-  Widget _buildPrayerCard() => Container(
+  Widget _buildPrayerCard() => AppCard(
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE9EFED)),
-    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -619,14 +605,8 @@ class _HabitsPageState extends State<HabitsPage> {
       ),
       const SizedBox(height: 8),
       if (_customStreaks.isEmpty)
-        Container(
-          width: double.infinity,
+        AppCard(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE9EFED)),
-          ),
           child: Center(
             child: Text(
               _t(
@@ -641,15 +621,11 @@ class _HabitsPageState extends State<HabitsPage> {
         ..._customStreaks.map((streak) {
           final title = _arabic ? streak.titleAr : streak.titleEn;
           final count = streak.daysCount;
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE9EFED)),
-            ),
-            child: Row(
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Row(
               children: [
                 Container(
                   width: 48,
@@ -717,6 +693,7 @@ class _HabitsPageState extends State<HabitsPage> {
                 ),
               ],
             ),
+          ),
           );
         }),
     ],
@@ -752,14 +729,8 @@ class _HabitsPageState extends State<HabitsPage> {
       ),
       const SizedBox(height: 8),
       if (_habits.isEmpty)
-        Container(
-          width: double.infinity,
+        AppCard(
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE9EFED)),
-          ),
           child: Center(
             child: Text(
               _t('No habits added yet.', 'لم تضف عادات بعد.'),
@@ -770,15 +741,11 @@ class _HabitsPageState extends State<HabitsPage> {
       else
         ..._habits.map((habit) {
           final isDone = habit.isDoneToday();
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE9EFED)),
-            ),
-            child: Row(
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
               children: [
                 GestureDetector(
                   onTap: () => _toggleHabit(habit.id),
@@ -843,6 +810,7 @@ class _HabitsPageState extends State<HabitsPage> {
                 ),
               ],
             ),
+          ),
           );
         }),
     ],

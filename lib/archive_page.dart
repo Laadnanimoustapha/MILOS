@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 import 'task.dart';
+import 'ui_kit.dart';
 
-const _teal = Color(0xFF4CAF9E);
-const _ink = Color(0xFF253533);
-const _muted = Color(0xFF82908D);
-const _paper = Color(0xFFF5F8F7);
-const _red = Color(0xFFE74C3C);
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
+const _red = kDanger;
 
 /// Displays all tasks where task.done == true or task.failed == true.
 /// Reached via Navigator.push from TodayPage.
@@ -30,21 +32,11 @@ class ArchivePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: _paper,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: _ink),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(
-          _t('Archive', 'الأرشيف'),
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: _ink,
-          ),
-        ),
+        title: Text(_t('Archive', 'الأرشيف')),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(height: 1, color: const Color(0xFFE9EFED)),
@@ -52,31 +44,16 @@ class ArchivePage extends StatelessWidget {
       ),
       body: isEmpty
           ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.inventory_2_outlined,
-                    color: _teal,
-                    size: 36,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: _t('No archived tasks yet.', 'لا توجد مهام مؤرشفة بعد.'),
+                  message: _t(
+                    'Completed and failed tasks will appear here.',
+                    'ستظهر المهام المكتملة والفاشلة هنا.',
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    _t('No archived tasks yet.', 'لا توجد مهام مؤرشفة بعد.'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _t(
-                      'Completed and failed tasks will appear here.',
-                      'ستظهر المهام المكتملة والفاشلة هنا.',
-                    ),
-                    style: const TextStyle(fontSize: 12, color: _muted),
-                  ),
-                ],
+                ),
               ),
             )
           : ListView(

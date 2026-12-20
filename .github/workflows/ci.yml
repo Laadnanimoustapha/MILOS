@@ -1,0 +1,199 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/31857bd9-milos]
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  analyze-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: |
+          flutter analyze --no-pub > analyze.log 2>&1 || true
+          python3 - <<'PY'
+          lines = open("analyze.log", errors="replace").read().splitlines()
+          issues = [l.strip() for l in lines if " • " in l and "•" in l
+                    and l.strip().startswith(("error", "warning", "info"))]
+          for msg in issues[:60]:
+              print("::error title=Dart analyze::" + msg[:1500])
+          if not issues:
+              tail = " ‖ ".join(l.strip() for l in lines[-5:] if l.strip())
+              print("::notice title=analyze::" + tail[:1000])
+          summary = " ‖ ".join(l.strip() for l in lines[-3:] if l.strip())
+          print("analyze summary: " + summary[:500])
+          if issues:
+              raise SystemExit(1)
+          PY
+          grep -qi "No issues found" analyze.log
+
+      - name: Run tests
+        run: |
+          flutter test --no-pub -r expanded > test.log 2>&1 || true
+          tail -5 test.log
+          python3 - <<'PY'
+          import re
+
+          with open("test.log", errors="replace") as fh:
+              lines = fh.read().splitlines()
+
+          # Expanded reporter: failing tests end with " [E]". The exception
+          # block prints ABOVE that line; detail continues below until the
+          # next "MM:SS +N [-M]:" line.
+          next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
+          failures = []
+          i = 0
+          while i < len(lines):
+              if lines[i].rstrip().endswith("[E]"):
+                  name = re.sub(r"^\d\d:\d\d \+\d+(?: -\d+)?:\s*", "", lines[i])
+                  name = name[:-3].strip()
+                  before = [l.strip() for l in lines[max(0, i - 70):i] if l.strip()]
+                  detail = []
+                  j = i + 1
+                  while j < len(lines) and not next_run.match(lines[j]):
+                      detail.append(lines[j].strip())
+                      j += 1
+                  failures.append((name, before + detail))
+                  i = j
+              else:
+                  i += 1
+
+          last = lines[-1] if lines else ""
+          passed = ("All tests passed" in last) or bool(
+              re.search(r"(\d+) tests passed", last)
+          )
+          failed = re.search(r"(\d+) failed", last)
+          print(f"last line: {last or '<empty>'}")
+
+          for name, detail in failures:
+              safe = name.replace("%", "%25").replace("\n", "%0A")
+              text = " ‖ ".join(d for d in detail if d)
+              if len(text) > 4000:
+                  print(f"::error title=TEST FAILED {safe} (1/2)::" + text[:4000])
+                  print(f"::error title=TEST FAILED {safe} (2/2)::" + text[4000:8000])
+              else:
+                  print(f"::error title=TEST FAILED {safe}::{text}")
+
+          bad = (failed and int(failed.group(1)) > 0) or not passed
+          if bad:
+              tail = " ‖ ".join(l.strip() for l in lines[-25:] if l.strip())
+              print("::error title=test log tail::" + tail[:4500])
+              raise SystemExit(1)
+          PY
+
+      - name: Show dependency tree
+        if: always()
+        run: |
+          flutter pub deps --style=compact > deps.log 2>&1 || true
+          python3 - <<'PY'
+          lines = [l.rstrip() for l in open("deps.log", errors="replace")]
+          body = " ‖ ".join(l for l in lines if l.strip())[:3000]
+          print("::notice title=flutter pub deps::" + body)
+          PY
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: test.log
+          retention-days: 7
+
+  size:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out base commit
+        uses: actions/checkout@v4
+        with:
+          ref: 5dc393607874ff05f957d666cd1319e0be15db24
+          path: base
+
+      - name: Check out redesign branch
+        uses: actions/checkout@v4
+        with:
+          ref: arena/31857bd9-milos
+          path: head
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+
+      - name: Build base APK (before)
+        working-directory: base
+        run: |
+          flutter pub get
+          set +e
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --tree-shake-icons --analyze-size > ../size-base.log 2>&1
+          echo "BASE_EXIT=$?" >> "$GITHUB_ENV"
+          set -e
+          APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1 || true)
+          echo "BASE_BYTES=$(stat -c %s "$APK" 2>/dev/null || echo 0)" >> "$GITHUB_ENV"
+          echo "BASE_APK=$(basename "$APK" 2>/dev/null || echo missing)" >> "$GITHUB_ENV"
+
+      - name: Build head APK (after)
+        working-directory: head
+        run: |
+          flutter pub get
+          set +e
+          flutter build apk --release --split-per-abi --target-platform android-arm64 \
+            --tree-shake-icons --analyze-size > ../size-head.log 2>&1
+          echo "HEAD_EXIT=$?" >> "$GITHUB_ENV"
+          set -e
+          APK=$(ls build/app/outputs/flutter-apk/*arm64*.apk 2>/dev/null | head -1 || true)
+          echo "HEAD_BYTES=$(stat -c %s "$APK" 2>/dev/null || echo 0)" >> "$GITHUB_ENV"
+          echo "HEAD_APK=$(basename "$APK" 2>/dev/null || echo missing)" >> "$GITHUB_ENV"
+
+      - name: Annotate sizes
+        run: |
+          python3 - <<'PY'
+          import os
+
+          def mb(n):
+              return f"{int(n) / 1048576:.2f} MB ({n} bytes)"
+
+          print(f"::notice title=build exits::base={os.environ.get('BASE_EXIT', '?')} head={os.environ.get('HEAD_EXIT', '?')}")
+          base = int(os.environ.get("BASE_BYTES") or 0)
+          head = int(os.environ.get("HEAD_BYTES") or 0)
+          delta = head - base
+          sign = "+" if delta >= 0 else "-"
+          print(f"::notice title=Size report::BEFORE {mb(base)} -> AFTER {mb(head)} "
+                f"({sign}{abs(delta) / 1048576:.2f} MB, {sign}{abs(delta)} bytes)")
+          for name in ("base", "head"):
+              try:
+                  lines = [l.rstrip() for l in open(f"size-{name}.log", errors="replace")]
+              except OSError:
+                  print(f"::error title=size log ({name})::missing log file")
+                  continue
+              interesting = [l for l in lines if any(
+                  k in l.lower() for k in
+                  ("total", "apk", "dart", "kernel", "assets", "libapp", "built ",
+                   "error", "failure", "exception"))]
+              body = " ‖ ".join(l.strip() for l in interesting if l.strip())[:3500]
+              print(f"::notice title=size analysis ({name})::{body}")
+              tail = " ‖ ".join(l.strip() for l in lines[-15:] if l.strip())[:2500]
+              print(f"::notice title=size log tail ({name})::{tail}")
+          PY
+          test "$BASE_BYTES" != "0" && test "$HEAD_BYTES" != "0"
