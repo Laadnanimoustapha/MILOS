@@ -27,7 +27,23 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Dart code
-        run: flutter analyze --no-pub
+        run: |
+          flutter analyze --no-pub > analyze.log 2>&1 || true
+          python3 - <<'PY'
+          lines = open("analyze.log", errors="replace").read().splitlines()
+          issues = [l.strip() for l in lines if " • " in l and "•" in l
+                    and l.strip().startswith(("error", "warning", "info"))]
+          for msg in issues[:60]:
+              print("::error title=Dart analyze::" + msg[:1500])
+          if not issues:
+              tail = " ‖ ".join(l.strip() for l in lines[-5:] if l.strip())
+              print("::notice title=analyze::" + tail[:1000])
+          summary = " ‖ ".join(l.strip() for l in lines[-3:] if l.strip())
+          print("analyze summary: " + summary[:500])
+          if issues:
+              raise SystemExit(1)
+          PY
+          grep -qi "No issues found" analyze.log
 
       - name: Run tests
         run: |
