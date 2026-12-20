@@ -60,9 +60,12 @@ jobs:
               else:
                   i += 1
 
-          passed = re.search(r"(\d+) tests passed", lines[-1] if lines else "")
-          failed = re.search(r"(\d+) failed", lines[-1] if lines else "")
-          print(f"last line: {lines[-1] if lines else '<empty>'}")
+          last = lines[-1] if lines else ""
+          passed = ("All tests passed" in last) or bool(
+              re.search(r"(\d+) tests passed", last)
+          )
+          failed = re.search(r"(\d+) failed", last)
+          print(f"last line: {last or '<empty>'}")
 
           for name, detail in failures:
               safe = name.replace("%", "%25").replace("\n", "%0A")
