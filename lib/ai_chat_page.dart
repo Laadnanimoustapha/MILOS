@@ -453,7 +453,7 @@ class _SessionList extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5F2),
+                        color: kTealSoft,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Icon(
@@ -476,7 +476,7 @@ class _SessionList extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: _ink,
                             ),
                           ),
@@ -1137,7 +1137,7 @@ class _ChatViewState extends State<_ChatView> {
             margin: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF1ED),
+              color: kDangerSoft,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -1145,7 +1145,7 @@ class _ChatViewState extends State<_ChatView> {
               children: [
                 Text(
                   _chatText(widget.arabic, 'Confirm deletion', 'تأكيد الحذف'),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
                 Text(_pendingDeletions.values.join(', ')),
@@ -1159,7 +1159,7 @@ class _ChatViewState extends State<_ChatView> {
                     ),
                     FilledButton(
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFC36E36),
+                        backgroundColor: kOrange,
                       ),
                       onPressed: () => _resolveDeletions(true),
                       child: Text(_chatText(widget.arabic, 'Delete', 'حذف')),
@@ -1176,7 +1176,7 @@ class _ChatViewState extends State<_ChatView> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text(
               _error!,
-              style: const TextStyle(color: Color(0xFFB54141), fontSize: 12),
+              style: const TextStyle(color: kDanger, fontSize: 12),
               textAlign: TextAlign.center,
             ),
           ),
@@ -1237,7 +1237,7 @@ class _ThoughtDisclosureState extends State<_ThoughtDisclosure> {
     final actionLabel = widget.arabic
         ? (_expanded ? 'إخفاء ملخص التفكير' : 'إظهار ملخص التفكير')
         : (_expanded ? 'Hide thought summary' : 'Show thought summary');
-    const accent = Color(0xFF7C6AA0);
+    const accent = kTeal;
 
     return Semantics(
       button: true,
@@ -1284,9 +1284,12 @@ class _ThoughtDisclosureState extends State<_ThoughtDisclosure> {
                   width: double.infinity,
                   margin: const EdgeInsets.only(top: 7, left: 23),
                   padding: const EdgeInsets.only(left: 9),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     border: Border(
-                      left: BorderSide(color: Color(0x337C6AA0), width: 2),
+                      left: BorderSide(
+                        color: kTeal.withValues(alpha: 0.4),
+                        width: 2,
+                      ),
                     ),
                   ),
                   child: Text(
@@ -1347,7 +1350,7 @@ class _StreamingAnswer extends StatelessWidget {
                   bottomLeft: Radius.circular(4),
                   bottomRight: Radius.circular(18),
                 ),
-                border: Border.all(color: const Color(0xFFE9EFED)),
+                border: Border.all(color: kBorder),
               ),
               child: Text(
                 visible,
@@ -1426,7 +1429,6 @@ class _MessageBubble extends StatelessWidget {
                       bottomLeft: Radius.circular(isUser ? AppRadius.lg : 6),
                       bottomRight: Radius.circular(isUser ? 6 : AppRadius.lg),
                     ),
-                    boxShadow: isUser ? null : const [kShadowSoft],
                   ),
                   child: Text(
                     _stripMarkdown(
@@ -1455,7 +1457,7 @@ class _MessageBubble extends StatelessWidget {
           const SizedBox(width: 8),
           const CircleAvatar(
             radius: 14,
-            backgroundColor: Color(0xFFDDF2ED),
+            backgroundColor: kTealSoft,
             child: Icon(Icons.person_outline_rounded, size: 14, color: _teal),
           ),
         ],
@@ -1502,7 +1504,7 @@ class _TypingIndicatorState extends State<_TypingIndicator>
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE9EFED)),
+            border: Border.all(color: kBorder),
           ),
           child: AnimatedBuilder(
             animation: _ctrl,
@@ -1557,7 +1559,7 @@ class _TaskApprovalPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFD4EDE8)),
+        border: Border.all(color: kBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1576,7 +1578,7 @@ class _TaskApprovalPanel extends StatelessWidget {
                   ),
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: _teal,
                   ),
                 ),
@@ -1584,7 +1586,7 @@ class _TaskApprovalPanel extends StatelessWidget {
             ),
           ),
           ...tasks.map((t) => _TaskPreviewRow(task: t, arabic: arabic)),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFE9EFED)),
+          const Divider(height: 1, thickness: 1, color: kBorder),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -1594,7 +1596,7 @@ class _TaskApprovalPanel extends StatelessWidget {
                     onPressed: onReject,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: _muted,
-                      side: const BorderSide(color: Color(0xFFCDD8D5)),
+                      side: const BorderSide(color: kBorder),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1648,7 +1650,7 @@ class _TaskPreviewRow extends StatelessWidget {
     const importanceColors = {
       TaskImportance.normal: _teal,
       TaskImportance.necessary: Color(0xFF3988A0),
-      TaskImportance.superNecessary: Color(0xFFC36E36),
+      TaskImportance.superNecessary: kOrange,
     };
     final importanceLabels = {
       TaskImportance.normal: 'NORMAL',
@@ -1690,7 +1692,7 @@ class _TaskPreviewRow extends StatelessWidget {
                 _chatText(arabic, 'SKILL', 'مهارة'),
                 style: const TextStyle(
                   fontSize: 9,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   color: _teal,
                 ),
               ),
@@ -1707,7 +1709,7 @@ class _TaskPreviewRow extends StatelessWidget {
             ),
             style: TextStyle(
               fontSize: 9,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: importanceColors[importance],
             ),
           ),
@@ -1753,7 +1755,6 @@ class _InputBar extends StatelessWidget {
               decoration: const BoxDecoration(
                 color: kWhite,
                 borderRadius: BorderRadius.all(Radius.circular(999)),
-                boxShadow: [kShadowSoft],
               ),
               child: TextField(
                 controller: controller,
@@ -1793,8 +1794,7 @@ class _InputBar extends StatelessWidget {
               : Material(
                   color: kTeal,
                   shape: const CircleBorder(),
-                  elevation: 4,
-                  shadowColor: Color(0x664CAF9E),
+                  elevation: 0,
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onSend,
@@ -1851,7 +1851,7 @@ class _EmptyChat extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: _ink,
           ),
         ),
@@ -1903,7 +1903,7 @@ class _SuggestionChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFD4EDE8)),
+        border: Border.all(color: kBorder),
       ),
       child: Text(
         text,
