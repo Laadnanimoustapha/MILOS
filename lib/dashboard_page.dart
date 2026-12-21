@@ -354,19 +354,9 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
   Widget _buildAiCoachCard() => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [Color(0xFF2B4743), Color(0xFF1E3532)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [
-        BoxShadow(
-          color: _ink.withValues(alpha: 0.15),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      color: kPaper,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      border: Border.all(color: kBorder),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,8 +380,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     _t('Milos AI Progress Review', 'تحليل ميلوس الذكي للتقدم'),
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      color: kInk,
                     ),
                   ),
                   Text(
@@ -401,7 +391,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     ),
                     style: const TextStyle(
                       fontSize: 11,
-                      color: Color(0xFFB5CCC6),
+                      color: kMuted,
                     ),
                   ),
                 ],
@@ -417,7 +407,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           ),
           style: const TextStyle(
             fontSize: 12,
-            color: Color(0xFFD6E8E3),
+            color: kMuted,
             height: 1.4,
           ),
         ),
@@ -429,13 +419,6 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             onPressed: () => _runAiAnalysis(),
             icon: const Icon(Icons.auto_awesome_rounded, size: 18),
             label: Text(_t('Analyse My Progress', 'حلل تقدمي الآن')),
-            style: FilledButton.styleFrom(
-              backgroundColor: _teal,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
           ),
         ),
       ],
@@ -457,7 +440,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           _t('Today at a Glance', 'نظرة على اليوم'),
           style: const TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: _ink,
           ),
         ),
@@ -477,7 +460,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               child: _metricBox(
                 title: _t('Failed', 'فشلت'),
                 value: '$failed',
-                color: failed > 0 ? const Color(0xFFE74C3C) : _muted,
+                color: failed > 0 ? kDanger : _muted,
                 icon: Icons.cancel_rounded,
               ),
             ),
@@ -486,7 +469,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               child: _metricBox(
                 title: _t('Overdue', 'متأخرة'),
                 value: '$overdue',
-                color: overdue > 0 ? const Color(0xFFC36E36) : _muted,
+                color: overdue > 0 ? kOrange : _muted,
                 icon: Icons.history_rounded,
               ),
             ),
@@ -495,7 +478,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               child: _metricBox(
                 title: _t('Streak', 'السلسلة'),
                 value: '$_streak d',
-                color: const Color(0xFFE07A30),
+                color: kOrange,
                 icon: Icons.local_fire_department_rounded,
               ),
             ),
@@ -507,7 +490,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           child: LinearProgressIndicator(
             value: total == 0 ? 0.0 : done / total,
             minHeight: 8,
-            backgroundColor: const Color(0xFFEAF1EF),
+            backgroundColor: kTealSoft,
             valueColor: const AlwaysStoppedAnimation<Color>(_teal),
           ),
         ),
@@ -518,7 +501,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             '$pct% ${_t("achieved today", "منجز اليوم")}',
             style: const TextStyle(
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: _muted,
             ),
           ),
@@ -546,7 +529,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           value,
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
             color: color,
           ),
         ),
@@ -613,7 +596,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 _t('7-Day Consistency', 'الالتزام خلال الأسبوع'),
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: _ink,
                 ),
               ),
@@ -621,8 +604,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 '$_streak ${_t("days streak 🔥", "أيام متتالية 🔥")}',
                 style: const TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFE07A30),
+                  fontWeight: FontWeight.w600,
+                  color: kOrange,
                 ),
               ),
             ],
@@ -638,7 +621,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     width: 32,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: active ? _teal : const Color(0xFFEFF4F2),
+                      color: active ? _teal : kTealSoft,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     alignment: Alignment.center,
@@ -664,7 +647,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
             }),
           ),
           const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFE9EFED)),
+          const Divider(height: 1, color: kBorder),
           const SizedBox(height: 12),
           SizedBox(
             height: 68,
@@ -701,7 +684,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               _t('Prayers Count', 'إحصائيات الصلوات'),
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: _ink,
               ),
             ),
@@ -736,7 +719,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                         label,
                         style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: _ink,
                         ),
                       ),
@@ -747,7 +730,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                         child: LinearProgressIndicator(
                           value: ratio,
                           minHeight: 8,
-                          backgroundColor: const Color(0xFFEFF4F2),
+                          backgroundColor: kTealSoft,
                           valueColor: const AlwaysStoppedAnimation<Color>(
                             _teal,
                           ),
@@ -759,8 +742,8 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                       '$week/7${extra > 0 ? " (+$extra)" : ""} · ×$total',
                       style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: extra > 0 ? const Color(0xFFE07A30) : _muted,
+                        fontWeight: FontWeight.w600,
+                        color: extra > 0 ? kOrange : _muted,
                       ),
                     ),
                   ],
@@ -782,7 +765,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
           _t('Lifestyle & Streaks', 'نمط الحياة والسلاسل'),
           style: const TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: _ink,
           ),
         ),
@@ -803,20 +786,20 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 icon: Icons.local_fire_department_rounded,
                 title: _t('Task Streak', 'سلسلة المهام'),
                 subtitle: '$_streak ${_t("days", "يوماً")}',
-                color: const Color(0xFFE07A30),
+                color: kOrange,
               ),
             ),
           ],
         ),
         if (_customStreaks.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Divider(height: 1, color: Color(0xFFE9EFED)),
+          const Divider(height: 1, color: kBorder),
           const SizedBox(height: 10),
           Text(
             _t('Active Habit Streaks', 'سلاسل العادات النشطة'),
             style: const TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: _muted,
             ),
           ),
@@ -834,7 +817,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 decoration: BoxDecoration(
                   color: _paper,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE2EBE8)),
+                  border: Border.all(color: kBorder),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -842,14 +825,14 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     const Icon(
                       Icons.local_fire_department_rounded,
                       size: 14,
-                      color: Color(0xFFE07A30),
+                      color: kOrange,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       '$title: ${s.daysCount} ${_t("d", "ي")}',
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: _ink,
                       ),
                     ),
@@ -901,7 +884,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 subtitle,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: _ink,
                 ),
               ),
@@ -928,7 +911,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                   _t('Skill Learning Tracks', 'مسارات تعلم المهارات'),
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: _ink,
                   ),
                 ),
@@ -941,7 +924,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                 _t('New Skill', 'مهارة جديدة'),
                 style: const TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: _teal,
                 ),
               ),
@@ -986,7 +969,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                         t.title,
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: _ink,
                         ),
                       ),
@@ -994,7 +977,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                         '$progress%',
                         style: const TextStyle(
                           fontSize: 13,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: _teal,
                         ),
                       ),
@@ -1006,7 +989,7 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
                     child: LinearProgressIndicator(
                       value: progress / 100.0,
                       minHeight: 7,
-                      backgroundColor: const Color(0xFFE2EBE8),
+                      backgroundColor: kBorder,
                       valueColor: const AlwaysStoppedAnimation<Color>(_teal),
                     ),
                   ),
@@ -1079,7 +1062,7 @@ class _WeeklyTasksPainter extends CustomPainter {
       final total = d.done + d.failed + d.pending;
       final x = i * slotW + (slotW - barW) / 2;
       if (total == 0) {
-        paint.color = const Color(0xFFEFF4F2);
+        paint.color = kTealSoft;
         canvas.drawRRect(
           RRect.fromRectAndRadius(
             Rect.fromLTWH(x, size.height - 6, barW, 6),
@@ -1100,8 +1083,8 @@ class _WeeklyTasksPainter extends CustomPainter {
       }
 
       drawSegment(d.done, _teal);
-      drawSegment(d.failed, const Color(0xFFE74C3C));
-      drawSegment(d.pending, const Color(0xFFDCE5E2));
+      drawSegment(d.failed, kDanger);
+      drawSegment(d.pending, kBorder);
     }
   }
 
