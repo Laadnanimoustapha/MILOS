@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'task.dart';
 
@@ -318,7 +319,6 @@ abstract final class MilosTheme {
         ),
         behavior: SnackBarBehavior.floating,
         shape: const StadiumBorder(),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
 
       dividerTheme: const DividerThemeData(
