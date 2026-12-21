@@ -37,66 +37,153 @@ class LanguageChoicePage extends StatelessWidget {
   final ValueChanged<AppLanguage> onSelected;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(
-                  color: kTealSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.translate_rounded,
-                  size: 40,
-                  color: kTeal,
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Choose your language',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'اختر لغتك',
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: kMuted,
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => onSelected(AppLanguage.english),
-                  child: const Text('English'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonal(
-                  onPressed: () => onSelected(AppLanguage.arabic),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: kTealSoft,
-                    foregroundColor: kTeal,
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.of(context).padding.top;
+    return Scaffold(
+      backgroundColor: kPaper,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ── Ink hero ──
+                Container(
+                  padding: EdgeInsets.fromLTRB(24, topInset + 56, 24, 68),
+                  decoration: const BoxDecoration(color: kInk),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: const BoxDecoration(
+                          color: kOnInkSoft,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.translate_rounded,
+                          size: 30,
+                          color: kTeal,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Choose your language',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -.7,
+                          color: kWhite,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'اختر لغتك',
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: kOnInk,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: const Text('العربية'),
                 ),
-              ),
-            ],
+                // ── Option cards, lifted over the hero edge ──
+                Padding(
+                  padding: const EdgeInsets.only(top: -40),
+                  child: Column(
+                    children: [
+                      _LanguageCard(
+                        title: 'English',
+                        caption: 'Continue in English',
+                        icon: Icons.language_rounded,
+                        onTap: () => onSelected(AppLanguage.english),
+                      ),
+                      const SizedBox(height: 14),
+                      _LanguageCard(
+                        title: 'العربية',
+                        caption: 'المتابعة بالعربية',
+                        icon: Icons.translate_rounded,
+                        onTap: () => onSelected(AppLanguage.arabic),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One large language option: tinted glyph disc, heavy label, helper line.
+class _LanguageCard extends StatelessWidget {
+  const _LanguageCard({
+    required this.title,
+    required this.caption,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String title;
+  final String caption;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: kWhite,
+    borderRadius: BorderRadius.circular(AppRadius.lg),
+    shadowColor: const Color(0x29253533),
+    elevation: 4,
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: const BoxDecoration(
+                color: kTealSoft,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 26, color: kTeal),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    caption,
+                    style: const TextStyle(fontSize: 12, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_rounded, color: kTeal, size: 22),
+          ],
         ),
       ),
     ),
