@@ -47,7 +47,7 @@ class _PickerButton extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 9,
                         letterSpacing: .8,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: _muted,
                       ),
                     ),
@@ -57,7 +57,7 @@ class _PickerButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: _ink,
                     ),
                   ),
@@ -319,7 +319,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: const Color(0xFFDCE5E2),
+                          color: kBorder,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -331,7 +331,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                           _t('Task Details', 'تفاصيل المهمة'),
                           style: const TextStyle(
                             fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: _ink,
                           ),
                         ),
@@ -348,7 +348,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                           ),
                           decoration: BoxDecoration(
                             color: _task.done
-                                ? const Color(0xFFE8F5F2)
+                                ? kTealSoft
                                 : (_task.failed
                                       ? const Color(0xFFFDECEC)
                                       : const Color(0xFFFFF4EC)),
@@ -364,11 +364,11 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                                             : _t('Pending', 'قيد الانتظار'))),
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: _task.done
                                   ? _teal
                                   : (_task.failed
-                                        ? const Color(0xFFE74C3C)
+                                        ? kDanger
                                         : const Color(0xFFC36E36)),
                             ),
                           ),
@@ -378,7 +378,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Color(0xFFE9EFED)),
+              const Divider(height: 1, color: kBorder),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
@@ -390,7 +390,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                         textCapitalization: TextCapitalization.sentences,
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: _ink,
                         ),
                         decoration: InputDecoration(
@@ -422,7 +422,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                               '${_task.effectiveSkillProgress}%',
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: _teal,
                               ),
                             ),
@@ -434,7 +434,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                           max: 100,
                           divisions: 20,
                           activeColor: _teal,
-                          inactiveColor: const Color(0xFFEAF1EF),
+                          inactiveColor: kTealSoft,
                           onChanged: _task.skillSteps.isEmpty
                               ? (val) => _updateSkillProgress(val.round())
                               : null,
@@ -514,7 +514,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                               _t('Steps Checklist', 'خطوات الإنجاز'),
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 letterSpacing: 1.1,
                                 color: _muted,
                               ),
@@ -523,7 +523,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                               '${_task.completedSteps.length}/${_task.steps.length}',
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: _teal,
                               ),
                             ),
@@ -580,7 +580,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
                 decoration: const BoxDecoration(
                   color: Colors.white,
-                  border: Border(top: BorderSide(color: Color(0xFFE9EFED))),
+                  border: Border(top: BorderSide(color: kBorder)),
                 ),
                 child: Row(
                   children: [
@@ -592,13 +592,13 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                             onPressed: widget.onMarkFailed,
                             icon: const Icon(
                               Icons.cancel_outlined,
-                              color: Color(0xFFE74C3C),
+                              color: kDanger,
                             ),
                             label: Text(
                               _t('Failed', 'فشلت'),
                               style: const TextStyle(
-                                color: Color(0xFFE74C3C),
-                                fontWeight: FontWeight.w700,
+                                color: kDanger,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
@@ -625,7 +625,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                             _t('Delete', 'حذف'),
                             style: const TextStyle(
                               color: Color(0xFFC36E36),
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
@@ -669,7 +669,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
         value,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: color ?? _ink,
         ),
       ),

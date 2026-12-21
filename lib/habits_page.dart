@@ -263,7 +263,7 @@ class _HabitsPageState extends State<HabitsPage> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F5F2),
+                color: kTealSoft,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.mosque_rounded, color: _teal, size: 20),
@@ -277,7 +277,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     _t('Daily Prayers', 'الصلوات الخمس'),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: _ink,
                     ),
                   ),
@@ -296,7 +296,7 @@ class _HabitsPageState extends State<HabitsPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5F2),
+                  color: kTealSoft,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -308,7 +308,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       _t('All done', 'اكتملت'),
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: _teal,
                       ),
                     ),
@@ -332,13 +332,13 @@ class _HabitsPageState extends State<HabitsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: prayed
-                    ? const Color(0xFFE8F5F2)
-                    : const Color(0xFFF5F8F7),
+                    ? kTealSoft
+                    : kPaper,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: prayed
                       ? _teal.withValues(alpha: 0.4)
-                      : const Color(0xFFE2EBE8),
+                      : kBorder,
                 ),
               ),
               child: Row(
@@ -391,7 +391,7 @@ class _HabitsPageState extends State<HabitsPage> {
                         '×$count',
                         style: const TextStyle(
                           fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: Color(0xFFE07A30),
                         ),
                       ),
@@ -404,14 +404,14 @@ class _HabitsPageState extends State<HabitsPage> {
                       height: 30,
                       decoration: BoxDecoration(
                         color: count > 0
-                            ? const Color(0xFFE74C3C).withValues(alpha: 0.1)
-                            : const Color(0xFFE9EFED),
+                            ? kDanger.withValues(alpha: 0.1)
+                            : kBorder,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(
                         Icons.remove_rounded,
                         size: 16,
-                        color: count > 0 ? const Color(0xFFE74C3C) : _muted,
+                        color: count > 0 ? kDanger : _muted,
                       ),
                     ),
                   ),
@@ -424,7 +424,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: prayed ? _teal : _muted,
                       ),
                     ),
@@ -437,7 +437,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       width: 30,
                       height: 30,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5F2),
+                        color: kTealSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(
@@ -480,7 +480,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     _t('Last 7 days history', 'سجل آخر ٧ أيام'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: _teal,
                     ),
                   ),
@@ -511,7 +511,7 @@ class _HabitsPageState extends State<HabitsPage> {
                             .substring(0, _arabic ? 3 : 1),
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: _muted,
                         ),
                       ),
@@ -547,7 +547,7 @@ class _HabitsPageState extends State<HabitsPage> {
                               color: (day.value[p] ?? 0) >= 2
                                   ? const Color(0xFFFFF4EC)
                                   : (day.value[p] ?? 0) == 1
-                                  ? const Color(0xFFE8F5F2)
+                                  ? kTealSoft
                                   : _paper,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -555,7 +555,7 @@ class _HabitsPageState extends State<HabitsPage> {
                               '${day.value[p] ?? 0}',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: (day.value[p] ?? 0) >= 2
                                     ? const Color(0xFFE07A30)
                                     : (day.value[p] ?? 0) == 1
@@ -585,7 +585,7 @@ class _HabitsPageState extends State<HabitsPage> {
             _t('Streak Trackers', 'سلاسل الالتزام'),
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: _ink,
             ),
           ),
@@ -596,7 +596,7 @@ class _HabitsPageState extends State<HabitsPage> {
               _t('Add Streak', 'إضافة سلسلة'),
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: _teal,
               ),
             ),
@@ -649,7 +649,7 @@ class _HabitsPageState extends State<HabitsPage> {
                         title,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: _ink,
                         ),
                       ),
@@ -709,7 +709,7 @@ class _HabitsPageState extends State<HabitsPage> {
             _t('Daily Habits', 'العادات اليومية'),
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: _ink,
             ),
           ),
@@ -720,7 +720,7 @@ class _HabitsPageState extends State<HabitsPage> {
               _t('Add Habit', 'إضافة عادة'),
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: _teal,
               ),
             ),
@@ -756,7 +756,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       shape: BoxShape.circle,
                       color: isDone ? _teal : Colors.transparent,
                       border: Border.all(
-                        color: isDone ? _teal : const Color(0xFFB8C7C2),
+                        color: isDone ? _teal : kMuted,
                         width: 1.5,
                       ),
                     ),
@@ -795,7 +795,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       '🔥 ${habit.streak}',
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFFE07A30),
                       ),
                     ),

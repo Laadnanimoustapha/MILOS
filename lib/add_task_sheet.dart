@@ -202,7 +202,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           width: 36,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDCE5E2),
+                            color: kBorder,
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -212,7 +212,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                         _text('Capture it now', 'دوّنها الآن'),
                         style: TextStyle(
                           fontSize: 23,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           color: _ink,
                         ),
                       ),
@@ -300,7 +300,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                       padding: const EdgeInsets.all(2),
                                       child: Material(
                                         color: _importance == priority
-                                            ? const Color(0xFFDDF2ED)
+                                            ? kTealSoft
                                             : Colors.transparent,
                                         borderRadius: BorderRadius.circular(12),
                                         child: InkWell(
@@ -331,7 +331,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                                 textAlign: TextAlign.center,
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
+                                                  fontWeight: FontWeight.w600,
                                                   color: _importance == priority
                                                       ? _teal
                                                       : _muted,
@@ -567,7 +567,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           Text(
                             _error!,
                             style: const TextStyle(
-                              color: Color(0xFFB54141),
+                              color: kDanger,
                               fontSize: 12,
                             ),
                           ),
@@ -580,7 +580,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                   padding: const EdgeInsets.fromLTRB(22, 12, 22, 12),
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    border: Border(top: BorderSide(color: Color(0xFFE9EFED))),
+                    border: Border(top: BorderSide(color: kBorder)),
                   ),
                   child: SizedBox(
                     width: double.infinity,
@@ -652,7 +652,7 @@ class _ChoiceRow<T> extends StatelessWidget {
           Expanded(
             child: Material(
               color: selected == values[index]
-                  ? const Color(0xFFDDF2ED)
+                  ? kTealSoft
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
@@ -665,7 +665,7 @@ class _ChoiceRow<T> extends StatelessWidget {
                       labels[index],
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: selected == values[index] ? _teal : _muted,
                       ),
                     ),
@@ -689,7 +689,7 @@ class _FormLabel extends StatelessWidget {
     style: const TextStyle(
       fontSize: 10,
       letterSpacing: 1.1,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       color: _muted,
     ),
   );
@@ -731,7 +731,7 @@ class _PickerButton extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 9,
                         letterSpacing: .8,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: _muted,
                       ),
                     ),
@@ -741,7 +741,7 @@ class _PickerButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       color: _ink,
                     ),
                   ),

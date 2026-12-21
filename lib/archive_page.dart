@@ -39,7 +39,7 @@ class ArchivePage extends StatelessWidget {
         title: Text(_t('Archive', 'الأرشيف')),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: const Color(0xFFE9EFED)),
+          child: Container(height: 1, color: kBorder),
         ),
       ),
       body: isEmpty
@@ -115,7 +115,7 @@ class _SectionHeader extends StatelessWidget {
         label,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: color,
         ),
       ),
@@ -130,7 +130,7 @@ class _SectionHeader extends StatelessWidget {
           '$count',
           style: TextStyle(
             fontSize: 10,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: color,
           ),
         ),
@@ -167,9 +167,9 @@ class _ArchivedTaskCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border(
           left: BorderSide(color: color, width: 3),
-          right: BorderSide(color: const Color(0xFFE9EFED)),
-          top: BorderSide(color: const Color(0xFFE9EFED)),
-          bottom: BorderSide(color: const Color(0xFFE9EFED)),
+          right: BorderSide(color: kBorder),
+          top: BorderSide(color: kBorder),
+          bottom: BorderSide(color: kBorder),
         ),
       ),
       child: Row(

@@ -116,7 +116,7 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 30,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: -1,
                         color: kWhite,
                       ),
@@ -150,7 +150,7 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: BoxDecoration(
                       color: kWhite,
                       borderRadius: BorderRadius.circular(AppRadius.xl),
-                      boxShadow: const [kShadowStrong],
+                      border: Border.all(color: kBorder),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -207,7 +207,7 @@ class _LoginPageState extends State<LoginPage> {
                               _error!,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: kDanger,
                               ),
                             ),

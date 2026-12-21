@@ -1,36 +1,72 @@
-# MILOS — Today page design
+# NIMOS — Design specification (Phase 1)
 
-## Design intent
+Source of truth for the from-scratch rebuild. Derived from the owner-selected
+direction mockup: `design/nimos-direction-a.jpg` (calm / editorial / stationery).
 
-A calm, tactile home for one person's daily tasks. The page should feel like a fresh sheet of paper: quiet enough for focus, warm enough to invite a small next step. Keep it mobile-first, legible, and useful without implying that unfinished app sections exist.
+## Character
 
-## Visual system
+Quiet productivity. The screen should feel like good paper: warm, flat, airy.
+Hierarchy comes from **whitespace, hairlines and typography** — never from
+shadows, floating cards or saturated color.
 
-- **Canvas:** cool near-white `#F5F8F7` gives the white header and task surfaces gentle separation.
-- **Primary surface:** white `#FFFFFF` for the curved title header and task/progress surfaces.
-- **Primary accent:** teal `#4CAF9E` for task completion, progress, and the add-task action.
-- **Secondary accent:** sky `#A3DAF5` in small markers and supportive details only.
-- **Text:** deep ink `#253533` for headings and task names; muted gray-green `#82908D` for date, time, and helper copy.
-- **Typography:** system sans-serif, bold display title, compact uppercase metadata, and plain readable task labels. No bundled fonts.
-- **Shape and spacing:** soft 16–20 px corners on working surfaces, light borders, generous breathing room. Use a shallow custom U-shaped dip in the white header as the page's memorable silhouette.
+## Palette (tokens in `app_theme.dart`)
 
-## Page structure
+| Token | Value | Role |
+|---|---|---|
+| `kPaper` | `#F7F6F1` | warm canvas, app background |
+| `kInk` | `#3B403A` | primary text, dark surfaces |
+| `kMuted` | `#8C918A` | secondary text, display numerals |
+| `kTeal` (sage) | `#7FA695` | the ONE accent: labels, ring, selected nav, focus |
+| `kTealPressed` | `#6B9181` | pressed sage |
+| `kTealSoft` | `#EAF1ED` | sage tint (badges, checked states) |
+| `kBorder` | `#E4E3DC` | hairlines (1px) — the primary separator |
+| `kWhite` | `#FFFFFF` | interactive surfaces only (sheets, dialogs, fields) |
+| `kDanger` / `kOrange` / `kSky` | unchanged | functional states only |
 
-1. **Top greeting:** today's date, short greeting, and a small sun mark.
-2. **Curved title header:** a compact white panel whose lower edge flows down into a broad centered valley; “Today” sits above the dip with a brief encouraging line. The header is part of the page scroll, so it moves out of view as tasks are browsed.
-3. **Daily progress:** a compact circular completion indicator, count, and short supportive sentence. Start at 0% with no tasks; derive the ring and count from locally stored tasks the user creates and completes.
-4. **Task list:** start empty and invite the user to add their first task. Each row has a completion circle, title, category, date, and reminder window. Completed work is crossed out and muted.
-5. **Add task:** a teal floating action opens a rounded entry sheet with a task name, date picker, reminder start and end times, and an hourly repeat note. Persist tasks on-device and schedule local notifications on Android and iOS.
-6. **Empty state:** when no tasks remain, replace the list with a clear, encouraging note.
+Rule: **sage is the only decorative color.** Everything else is paper, ink, gray.
 
-## Interaction notes
+## Typography (system sans, no bundled fonts)
 
-- Check circles update completion and the progress summary immediately. The circle is completed tasks divided by all tasks created; with no tasks it remains at 0%.
-- New task entry accepts a title, date, and same-day reminder window. It schedules a notification at the start and repeats hourly through the selected end time.
-- Task details and completion state are stored locally on the device. Completing a task cancels its remaining reminders.
-- Reminders use the phone OS on Android and iOS. Browser previews keep task data local but do not schedule notifications.
-- Keep the home page as the only destination; omit bottom navigation until there are real additional screens.
+- **Overline**: 11–12px, `w500`, letterSpacing 1.8–2, UPPERCASE — used for
+  section labels (`TODAY`, `FOCUS`, `TASKS`, dates). Sage for content sections,
+  ink for page chrome.
+- **Display**: 40px, `w400` (NOT bold), letterSpacing −1, color `kMuted` —
+  big quiet numerals/phrases ("2 of 6 tasks").
+- **Page title**: 24px `w500`. **Section title**: 15px `w600`.
+- **Body/task**: 15–16px `w400`, `kInk`. **Caption**: 13px `kMuted`.
+- Weight contrast is LOW: calm comes from size and color, not boldness.
 
-## Size constraints
+## Shape & depth
 
-Use Flutter SDK widgets and a small `CustomClipper`. Use local notifications and device timezone support with no remote services. Avoid external fonts and bundled image assets. Use Material icons already available through the existing Material configuration.
+- **No shadows** on content (tokens kept only for transient overlays).
+- Separators are **1px hairlines** (`kBorder`), full-bleed inside sections.
+- Radii are SMALL: controls 10, cards 14, sheets 24, pills only where a
+  capsule genuinely helps (checkbox rings, chips).
+- Cards sit **on the paper** (paper fill + hairline), never white floating
+  tiles. White is reserved for fields/sheets/dialogs.
+
+## Components
+
+- **Section header**: sage UPPERCASE tracked label, no bars or dashes.
+- **Checkboxes**: thin outline circles (1.5px), sage fill when checked.
+- **Progress**: thin ring (track hairline, arc sage, no caps), light numeral.
+- **Bottom nav**: flat bar, top hairline, icon + uppercase-tracked label;
+  selected = sage icon + sage label, **no pill indicator**.
+- **FAB**: flat sage circle, no elevation.
+- **Buttons**: small radius (10), sage fill `w600`, or hairline outline.
+- **Inputs**: white fill, hairline border radius 10, sage focus ring.
+- **Empty states**: hairline circle + outline sage glyph, quiet copy.
+
+## Information architecture (unch FEATURE_MAP)
+
+Kept from `FEATURE_MAP.md`: tabs Tasks · Habits · Dashboard, Next Up, progress
+panel, evening close, AI chat entry, archive, settings, language/RTL. The
+mockup's labels are stylistic examples only — actual strings stay as pinned by
+tests (`Today`, `0%`, `Choose your language`, …).
+
+## Rebuild order (progressive)
+
+1. ✅ Design tokens + theme + shared kit (this phase)
+2. Today (header, Next Up, progress, list, nav)
+3. Tasks (rows, sheets, archive) · Habits · Dashboard
+4. Chat · Memory · Settings · Login/Language

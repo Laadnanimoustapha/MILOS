@@ -75,7 +75,7 @@ class LanguageChoicePage extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -.7,
                           color: kWhite,
                         ),
@@ -86,7 +86,7 @@ class LanguageChoicePage extends StatelessWidget {
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: kOnInk,
                         ),
                       ),
@@ -141,8 +141,7 @@ class _LanguageCard extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: kWhite,
     borderRadius: BorderRadius.circular(AppRadius.lg),
-    shadowColor: const Color(0x29253533),
-    elevation: 4,
+    elevation: 0,
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -169,7 +168,7 @@ class _LanguageCard extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: -.4,
                       color: kInk,
                     ),
@@ -525,7 +524,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                     _t('App Update', 'تحديث التطبيق'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 1.1,
                       color: muted,
                     ),
@@ -602,7 +601,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               '${_t("New version available", "إصدار جديد متاح")}: v${_updateInfo!.version}',
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: kOrange,
                               ),
                             ),
@@ -643,7 +642,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                                       _t('Download APK', 'تنزيل APK'),
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w600,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -670,7 +669,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                     _t('Account & Backup', 'الحساب والنسخ الاحتياطي'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 1.1,
                       color: muted,
                     ),
@@ -757,7 +756,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         _t('Clear my data', 'مسح بياناتي'),
                         style: const TextStyle(
                           color: kDanger,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
