@@ -572,7 +572,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFC36E36),
+              backgroundColor: kOrange,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(_text('Delete', 'حذف')),
@@ -714,7 +714,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       Color? accentColor;
       if (isOverdue) {
         sectionTitle = _text('Overdue', 'متأخرة');
-        accentColor = const Color(0xFFC36E36);
+        accentColor = kOrange;
       } else if (isSameDate(date, today)) {
         sectionTitle = _text('Today', 'اليوم');
         accentColor = _teal;
@@ -1401,7 +1401,7 @@ class _ProgressPanel extends StatelessWidget {
                     const Icon(
                       Icons.local_fire_department_rounded,
                       size: 16,
-                      color: Color(0xFFE07A30),
+                      color: kOrange,
                     ),
                     const SizedBox(width: 3),
                     Text(
@@ -1409,7 +1409,7 @@ class _ProgressPanel extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFE07A30),
+                        color: kOrange,
                       ),
                     ),
                   ],
@@ -1420,13 +1420,13 @@ class _ProgressPanel extends StatelessWidget {
                 width: 35,
                 height: 35,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF7FC),
+                  color: kTealSoft,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.spa_outlined,
                   size: 18,
-                  color: Color(0xFF65B8D8),
+                  color: kSky,
                 ),
               ),
           ],
@@ -1558,7 +1558,7 @@ class _GentleNote extends StatelessWidget {
         const Icon(
           Icons.wb_twilight_rounded,
           size: 14,
-          color: Color(0xFF75BDD8),
+          color: kSky,
         ),
         const SizedBox(width: 7),
         Text(

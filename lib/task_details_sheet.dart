@@ -434,7 +434,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
                           max: 100,
                           divisions: 20,
                           activeColor: _teal,
-                          inactiveColor: const Color(0xFFEAF1EF),
+                          inactiveColor: kTealSoft,
                           onChanged: _task.skillSteps.isEmpty
                               ? (val) => _updateSkillProgress(val.round())
                               : null,

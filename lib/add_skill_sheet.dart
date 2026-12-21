@@ -214,7 +214,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE8F5F2),
+                              color: kTealSoft,
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
@@ -234,7 +234,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                 ),
                                 style: const TextStyle(
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: _ink,
                                 ),
                               ),
@@ -255,7 +255,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                     ],
                   ),
                 ),
-                const Divider(height: 1, color: Color(0xFFE9EFED)),
+                const Divider(height: 1, color: kBorder),
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
@@ -299,7 +299,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                 Expanded(
                                   child: Material(
                                     color: _importance == priority
-                                        ? const Color(0xFFDDF2ED)
+                                        ? kTealSoft
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(12),
                                     child: InkWell(
@@ -328,7 +328,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                             },
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w700,
+                                              fontWeight: FontWeight.w600,
                                               color: _importance == priority
                                                   ? _teal
                                                   : _muted,
@@ -417,7 +417,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                               '${_steps.length} ${_t("steps", "خطوات")}',
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: _teal,
                               ),
                             ),
@@ -431,7 +431,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           decoration: BoxDecoration(
                             color: _paper,
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE2EBE8)),
+                            border: Border.all(color: kBorder),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,7 +478,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                                 _dateLabel(_stepDate),
                                                 style: const TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
+                                                  fontWeight: FontWeight.w600,
                                                   color: _ink,
                                                 ),
                                               ),
@@ -529,19 +529,19 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
-                                  color: const Color(0xFFE9EFED),
+                                  color: kBorder,
                                 ),
                               ),
                               child: Row(
                                 children: [
                                   CircleAvatar(
                                     radius: 12,
-                                    backgroundColor: const Color(0xFFE8F5F2),
+                                    backgroundColor: kTealSoft,
                                     child: Text(
                                       '${idx + 1}',
                                       style: const TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w600,
                                         color: _teal,
                                       ),
                                     ),
@@ -605,7 +605,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                   padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    border: Border(top: BorderSide(color: Color(0xFFE9EFED))),
+                    border: Border(top: BorderSide(color: kBorder)),
                   ),
                   child: SizedBox(
                     width: double.infinity,
@@ -623,7 +623,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         _t('Save Skill Track', 'حفظ مسار المهارة'),
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -642,7 +642,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     style: const TextStyle(
       fontSize: 10,
       letterSpacing: 1.1,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       color: _muted,
     ),
   );
@@ -652,7 +652,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     required bool selected,
     required VoidCallback onTap,
   }) => Material(
-    color: selected ? const Color(0xFFDDF2ED) : _paper,
+    color: selected ? kTealSoft : _paper,
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -664,7 +664,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
           title,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: selected ? _teal : _muted,
           ),
         ),
@@ -692,7 +692,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
             label,
             style: const TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: _muted,
             ),
           ),
@@ -701,7 +701,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
             time,
             style: const TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: _ink,
             ),
           ),

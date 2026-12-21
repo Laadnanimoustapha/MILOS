@@ -160,7 +160,7 @@ class _MemoryCard extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 20),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFEDED),
+            color: kDangerSoft,
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Icon(Icons.delete_outline_rounded, color: Colors.red),
@@ -171,7 +171,7 @@ class _MemoryCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE9EFED)),
+            border: Border.all(color: kBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,7 +180,7 @@ class _MemoryCard extends StatelessWidget {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5F2),
+                  color: kTealSoft,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
