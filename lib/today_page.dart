@@ -524,7 +524,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
             Text(
               _text('A fine day’s work!', 'يوم رائع الإنجاز!'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),
             Text(
@@ -826,7 +826,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
               icon: const Icon(Icons.add_rounded),
               label: Text(
                 _text('Add', 'إضافة'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             )
           : null,
@@ -1036,7 +1036,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                               ),
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: kOrange,
                               ),
                             ),
@@ -1408,7 +1408,7 @@ class _ProgressPanel extends StatelessWidget {
                       '$streakCount',
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: Color(0xFFE07A30),
                       ),
                     ),
@@ -1462,7 +1462,7 @@ class _ProgressPanel extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 9,
                     color: _muted,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],

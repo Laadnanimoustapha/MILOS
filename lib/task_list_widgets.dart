@@ -101,7 +101,7 @@ class _AnimatedDoneCheckboxState extends State<AnimatedDoneCheckbox>
                   burstProgress: _burstAnim.value,
                   isDone: isDone,
                   color: widget.color,
-                  borderColor: const Color(0xFFB8C7C2),
+                  borderColor: kBorder,
                 ),
                 size: const Size(28, 28),
               ),
@@ -304,7 +304,7 @@ class TaskTile extends StatelessWidget {
                               '📚 ${_localized(arabic, "Skill: ", "مهارة: ")}${task.skillProgress}%',
                               style: const TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: _teal,
                               ),
                             ),
@@ -328,7 +328,7 @@ class TaskTile extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9,
                             letterSpacing: .5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                             color: importanceColors[task.importance]!,
                           ),
                         ),
@@ -360,7 +360,7 @@ class TaskTile extends StatelessWidget {
                 icon: const Icon(
                   Icons.more_vert_rounded,
                   size: 19,
-                  color: Color(0xFF9EAEAA),
+                  color: kMuted,
                 ),
                 onSelected: (value) {
                   if (value == 'tomorrow') onRemindTomorrow();
@@ -412,7 +412,7 @@ class TaskTile extends StatelessWidget {
                           const Icon(
                             Icons.cancel_outlined,
                             size: 18,
-                            color: Color(0xFFE74C3C),
+                            color: kDanger,
                           ),
                           const SizedBox(width: 9),
                           Text(
@@ -421,7 +421,7 @@ class TaskTile extends StatelessWidget {
                               'Mark as Failed',
                               'وضع علامة فاشل',
                             ),
-                            style: const TextStyle(color: Color(0xFFE74C3C)),
+                            style: const TextStyle(color: kDanger),
                           ),
                         ],
                       ),
@@ -496,7 +496,7 @@ class DateSectionHeader extends StatelessWidget {
         if (showDivider)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Divider(height: 1, thickness: 1, color: Color(0xFFE4ECE9)),
+            child: Divider(height: 1, thickness: 1, color: kBorder),
           ),
         Row(
           children: [
@@ -504,7 +504,7 @@ class DateSectionHeader extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -.1,
                 color: accentColor ?? _ink,
               ),
@@ -520,7 +520,7 @@ class DateSectionHeader extends StatelessWidget {
                 '$count',
                 style: TextStyle(
                   fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: accentColor ?? _teal,
                 ),
               ),
@@ -551,7 +551,7 @@ class DateSectionHeader extends StatelessWidget {
                         rolloverLabel ?? 'Move to Today',
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           color: Color(0xFFC36E36),
                         ),
                       ),
