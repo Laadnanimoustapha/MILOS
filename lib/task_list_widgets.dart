@@ -233,10 +233,9 @@ class TaskTile extends StatelessWidget {
               '–${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(task.remindUntil))}${_repeatLabel(task)}';
 
     return Material(
-      color: kWhite,
+      color: kPaper,
       borderRadius: BorderRadius.circular(AppRadius.lg),
-      elevation: 2,
-      shadowColor: const Color(0x1F253533),
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -245,9 +244,10 @@ class TaskTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: isFocusNext
-                ? Border.all(color: _teal.withValues(alpha: 0.7), width: 1.5)
-                : null,
+            border: Border.all(
+              color: isFocusNext ? _teal.withValues(alpha: 0.7) : kBorder,
+              width: isFocusNext ? 1.5 : 1,
+            ),
           ),
           child: Row(
             children: [
@@ -277,7 +277,7 @@ class TaskTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         letterSpacing: -.2,
                         color: task.done ? _muted : _ink,
                         decoration: task.done
