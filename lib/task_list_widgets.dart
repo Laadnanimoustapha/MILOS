@@ -233,32 +233,32 @@ class TaskTile extends StatelessWidget {
               '–${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(task.remindUntil))}${_repeatLabel(task)}';
 
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(17),
+      color: kWhite,
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      elevation: 2,
+      shadowColor: const Color(0x1F253533),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: isFocusNext
-                  ? _teal.withValues(alpha: 0.6)
-                  : const Color(0xFFE9EFED),
-              width: isFocusNext ? 1.5 : 1,
-            ),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: isFocusNext
+                ? Border.all(color: _teal.withValues(alpha: 0.7), width: 1.5)
+                : null,
           ),
           child: Row(
             children: [
               if (isFocusNext)
                 Container(
-                  width: 3,
-                  height: 36,
-                  margin: const EdgeInsets.only(right: 10),
-                  decoration: BoxDecoration(
-                    color: _teal,
-                    borderRadius: BorderRadius.circular(3),
+                  width: 4,
+                  height: 38,
+                  margin: const EdgeInsetsDirectional.only(end: 10),
+                  decoration: const BoxDecoration(
+                    color: kTeal,
+                    borderRadius: BorderRadius.all(Radius.circular(999)),
                   ),
                 ),
               AnimatedDoneCheckbox(
@@ -276,8 +276,9 @@ class TaskTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.2,
                         color: task.done ? _muted : _ink,
                         decoration: task.done
                             ? TextDecoration.lineThrough
@@ -293,9 +294,11 @@ class TaskTile extends StatelessWidget {
                               horizontal: 6,
                               vertical: 2,
                             ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8F5F2),
-                              borderRadius: BorderRadius.circular(6),
+                            decoration: const BoxDecoration(
+                              color: kTealSoft,
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(999),
+                              ),
                             ),
                             child: Text(
                               '📚 ${_localized(arabic, "Skill: ", "مهارة: ")}${task.skillProgress}%',
@@ -500,9 +503,9 @@ class DateSectionHeader extends StatelessWidget {
             Text(
               title,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .2,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.1,
                 color: accentColor ?? _ink,
               ),
             ),
@@ -510,8 +513,8 @@ class DateSectionHeader extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: (accentColor ?? _teal).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                color: (accentColor ?? _teal).withValues(alpha: 0.14),
+                borderRadius: const BorderRadius.all(Radius.circular(999)),
               ),
               child: Text(
                 '$count',

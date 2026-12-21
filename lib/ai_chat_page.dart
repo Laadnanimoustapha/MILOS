@@ -1419,16 +1419,14 @@ class _MessageBubble extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: isUser ? _teal : Colors.white,
+                    color: isUser ? kInk : kWhite,
                     borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(18),
-                      topRight: const Radius.circular(18),
-                      bottomLeft: Radius.circular(isUser ? 18 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 18),
+                      topLeft: const Radius.circular(AppRadius.lg),
+                      topRight: const Radius.circular(AppRadius.lg),
+                      bottomLeft: Radius.circular(isUser ? AppRadius.lg : 6),
+                      bottomRight: Radius.circular(isUser ? 6 : AppRadius.lg),
                     ),
-                    border: isUser
-                        ? null
-                        : Border.all(color: const Color(0xFFE9EFED)),
+                    boxShadow: isUser ? null : const [kShadowSoft],
                   ),
                   child: Text(
                     _stripMarkdown(
@@ -1740,24 +1738,22 @@ class _InputBar extends StatelessWidget {
     top: false,
     child: Container(
       padding: EdgeInsets.only(
-        left: 16,
-        right: 10,
-        top: 10,
+        left: 14,
+        right: 14,
+        top: 12,
         bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 10 : 14,
       ),
-      decoration: const BoxDecoration(
-        color: kWhite,
-        border: Border(top: BorderSide(color: kBorder)),
-      ),
+      color: kPaper,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: Container(
-              constraints: const BoxConstraints(maxHeight: 120),
-              decoration: BoxDecoration(
-                color: kPaper,
-                borderRadius: BorderRadius.circular(20),
+              constraints: const BoxConstraints(maxHeight: 132),
+              decoration: const BoxDecoration(
+                color: kWhite,
+                borderRadius: BorderRadius.all(Radius.circular(999)),
+                boxShadow: [kShadowSoft],
               ),
               child: TextField(
                 controller: controller,
@@ -1772,9 +1768,9 @@ class _InputBar extends StatelessWidget {
                   ),
                   hintStyle: TextStyle(fontSize: 14, color: _muted),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 13,
                   ),
                 ),
                 onSubmitted: (_) => onSend(),
@@ -1795,17 +1791,19 @@ class _InputBar extends StatelessWidget {
                   ),
                 )
               : Material(
-                  color: _teal,
-                  borderRadius: BorderRadius.circular(20),
+                  color: kTeal,
+                  shape: const CircleBorder(),
+                  elevation: 4,
+                  shadowColor: Color(0x664CAF9E),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    customBorder: const CircleBorder(),
                     onTap: onSend,
                     child: const Padding(
-                      padding: EdgeInsets.all(10),
+                      padding: EdgeInsets.all(12),
                       child: Icon(
                         Icons.send_rounded,
                         color: Colors.white,
-                        size: 22,
+                        size: 24,
                       ),
                     ),
                   ),

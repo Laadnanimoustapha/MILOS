@@ -59,6 +59,36 @@ jobs:
           # block prints ABOVE that line; detail continues below until the
           # next "MM:SS +N [-M]:" line.
           next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
+
+          # Full stacks push the real exception messages far above the [E]
+          # line — pull the text between every "EXCEPTION CAUGHT" header and
+          # its separator rule so root causes reach the annotations.
+          msgs = []
+          for idx, l in enumerate(lines):
+              if "EXCEPTION CAUGHT" in l:
+                  block = []
+                  for k in range(idx + 1, min(idx + 16, len(lines))):
+                      s = lines[k].strip()
+                      if not s:
+                          continue
+                      if len(s) > 8 and set(s) <= set("═─= "):
+                          break
+                      if s.startswith("When the exception") or s.startswith(
+                          "This was caught"
+                      ) or s.startswith("User-created"):
+                          break
+                      block.append(s)
+                      if len(block) >= 8:
+                          break
+                  if block:
+                      msgs.append(" ".join(block))
+          seen = set()
+          for n, m in enumerate(msgs, 1):
+              if m in seen:
+                  continue
+              seen.add(m)
+              print(f"::error title=EXCEPTION MESSAGE {n}::{m[:1500]}")
+
           failures = []
           i = 0
           while i < len(lines):

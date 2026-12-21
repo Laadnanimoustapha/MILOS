@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_task_sheet.dart';
@@ -817,7 +818,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
     final focusTask = _focusTask;
     final tomorrowTask = _tomorrowTask;
     final progress = _todayTotal == 0 ? 0.0 : _completed / _todayTotal;
-    return Scaffold(
+    final scaffold = Scaffold(
       floatingActionButton: _currentTab == 0
           ? FloatingActionButton.extended(
               heroTag: 'add_fab',
@@ -830,11 +831,14 @@ Review the day honestly and suggest one small step for tomorrow.''';
             )
           : null,
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        decoration: BoxDecoration(
           color: kWhite,
-          border: Border(top: BorderSide(color: kBorder)),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: const [kShadowSoft],
         ),
         child: NavigationBar(
+          backgroundColor: Colors.transparent,
           selectedIndex: _currentTab,
           onDestinationSelected: (index) {
             setState(() => _currentTab = index);
@@ -848,7 +852,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
               ),
               selectedIcon: const Icon(
                 Icons.check_circle_rounded,
-                color: _teal,
+                color: kWhite,
               ),
               label: _text('Tasks', 'المهام'),
             ),
@@ -856,13 +860,13 @@ Review the day honestly and suggest one small step for tomorrow.''';
               icon: const Icon(Icons.self_improvement_rounded, color: _muted),
               selectedIcon: const Icon(
                 Icons.self_improvement_rounded,
-                color: _teal,
+                color: kWhite,
               ),
               label: _text('Habits', 'العادات'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.insights_rounded, color: _muted),
-              selectedIcon: const Icon(Icons.insights_rounded, color: _teal),
+              selectedIcon: const Icon(Icons.insights_rounded, color: kWhite),
               label: _text('Dashboard', 'التقدم'),
             ),
           ],
@@ -875,15 +879,38 @@ Review the day honestly and suggest one small step for tomorrow.''';
               arabic: _arabic,
               addTasksCallback: _addAiTasks,
             )
-          : SafeArea(
-              bottom: false,
-              child: _buildTodayBody(
-                pendingToday: pendingToday,
-                focusTask: focusTask,
-                tomorrowTask: tomorrowTask,
-                progress: progress,
-              ),
+          : Column(
+              children: [
+                // Ink strip keeps the dark band behind the system status bar
+                // while the scrolling header passes beneath it.
+                Container(
+                  height: MediaQuery.of(context).padding.top,
+                  color: kInk,
+                ),
+                Expanded(
+                  child: _buildTodayBody(
+                    pendingToday: pendingToday,
+                    focusTask: focusTask,
+                    tomorrowTask: tomorrowTask,
+                    progress: progress,
+                  ),
+                ),
+              ],
             ),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: _currentTab == 0
+          ? const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark,
+            )
+          : const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.dark,
+              statusBarBrightness: Brightness.light,
+            ),
+      child: scaffold,
     );
   }
 
@@ -897,65 +924,68 @@ Review the day honestly and suggest one small step for tomorrow.''';
     final hasTasks = _tasks.where((t) => !t.done && !t.failed).isNotEmpty;
     // Pre-header widgets that scroll together with the task list.
     final headerWidgets = <Widget>[
-      SizedBox(
-        height: 174,
+      Container(
         width: double.infinity,
-        child: ClipPath(
-          clipper: _NotchClipper(),
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 25),
-            child: Column(
+        padding: const EdgeInsets.fromLTRB(25, 16, 25, 26),
+        decoration: const BoxDecoration(
+          color: kInk,
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(AppRadius.xl),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                const SizedBox(height: 12),
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(_todayLabel, style: AppText.overline),
-                        const SizedBox(height: 5),
-                        Text(
-                          _greeting,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: _ink,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      _todayLabel,
+                      style: AppText.overline.copyWith(color: kTeal),
                     ),
-                    const Spacer(),
-                    // Quiet round icon buttons keep the header calm.
-                    _HeaderIcon(
-                      tooltip: _text('Archive', 'الأرشيف'),
-                      icon: Icons.inventory_2_outlined,
-                      onTap: _openArchive,
+                    const SizedBox(height: 5),
+                    Text(
+                      _greeting,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: kWhite,
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    _HeaderIcon(
-                      tooltip: _text('Settings', 'الإعدادات'),
-                      icon: Icons.settings_outlined,
-                      onTap: _openSettings,
-                    ),
-                    const SizedBox(width: 6),
-                    _MilosButton(onTap: _openMilos),
                   ],
                 ),
                 const Spacer(),
-                Text(_text('Today', 'اليوم'), style: AppText.display),
-                const SizedBox(height: 8),
-                Text(
-                  _text(
-                    'A fresh page, at your own pace.',
-                    'يوم جديد، على مهل.',
-                  ),
-                  style: AppText.caption.copyWith(fontSize: 13),
+                _HeaderIcon(
+                  tooltip: _text('Archive', 'الأرشيف'),
+                  icon: Icons.inventory_2_outlined,
+                  onTap: _openArchive,
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(width: 6),
+                _HeaderIcon(
+                  tooltip: _text('Settings', 'الإعدادات'),
+                  icon: Icons.settings_outlined,
+                  onTap: _openSettings,
+                ),
+                const SizedBox(width: 6),
+                _MilosButton(onTap: _openMilos),
               ],
             ),
-          ),
+            const SizedBox(height: 22),
+            Text(
+              _text('Today', 'اليوم'),
+              style: AppText.display.copyWith(color: kWhite),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _text(
+                'A fresh page, at your own pace.',
+                'يوم جديد، على مهل.',
+              ),
+              style: const TextStyle(fontSize: 13, color: kOnInk),
+            ),
+          ],
         ),
       ),
       Padding(
@@ -1175,12 +1205,11 @@ class _NextUpCard extends StatelessWidget {
           arabic ? HabitStore.prayerNamesAr[i] : HabitStore.prayerNames[i],
     ];
     return Material(
-      color: kTealSoft,
+      color: kInk,
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: const Color(0xFFD4EDE8)),
         ),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: Column(
@@ -1199,7 +1228,16 @@ class _NextUpCard extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               dense: true,
               onTap: onTask,
-              leading: const Icon(Icons.bolt_rounded, color: _teal),
+              leading: const Icon(Icons.bolt_rounded, color: kTeal),
+              titleTextStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: kWhite,
+              ),
+              subtitleTextStyle: const TextStyle(
+                fontSize: 12,
+                color: kOnInk,
+              ),
               title: Text(_t('Focus task', 'مهمة التركيز')),
               subtitle: Text(
                 task?.title ??
@@ -1215,7 +1253,19 @@ class _NextUpCard extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               dense: true,
               onTap: onPrayer,
-              leading: const Icon(Icons.self_improvement_rounded, color: _teal),
+              leading: const Icon(
+                Icons.self_improvement_rounded,
+                color: kTeal,
+              ),
+              titleTextStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: kWhite,
+              ),
+              subtitleTextStyle: const TextStyle(
+                fontSize: 12,
+                color: kOnInk,
+              ),
               title: Text(_t('Prayers still at zero', 'صلوات لم تُسجل بعد')),
               subtitle: Text(
                 pendingPrayers.isEmpty
@@ -1226,14 +1276,23 @@ class _NextUpCard extends StatelessWidget {
                 pendingPrayers.isEmpty
                     ? Icons.check_rounded
                     : Icons.add_rounded,
-                color: _teal,
+                color: kTeal,
               ),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
               onTap: onHabit,
-              leading: const Icon(Icons.eco_outlined, color: _teal),
+              leading: const Icon(Icons.eco_outlined, color: kTeal),
+              titleTextStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: kWhite,
+              ),
+              subtitleTextStyle: const TextStyle(
+                fontSize: 12,
+                color: kOnInk,
+              ),
               title: Text(_t('Next habit', 'العادة التالية')),
               subtitle: Text(
                 habit == null
@@ -1244,7 +1303,7 @@ class _NextUpCard extends StatelessWidget {
               ),
               trailing: Icon(
                 habit == null ? Icons.check_rounded : Icons.add_rounded,
-                color: _teal,
+                color: kTeal,
               ),
             ),
           ],
@@ -1288,17 +1347,17 @@ class _ProgressPanel extends StatelessWidget {
                     height: 50,
                     child: CircularProgressIndicator(
                       value: progress,
-                      strokeWidth: 4,
-                      backgroundColor: const Color(0xFFEAF1EF),
+                      strokeWidth: 5,
+                      backgroundColor: kTealSoft,
                       valueColor: const AlwaysStoppedAnimation<Color>(_teal),
                     ),
                   ),
                   Text(
                     '${(progress * 100).round()}%',
                     style: const TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
-                      color: _ink,
+                      color: kTeal,
                     ),
                   ),
                 ],
@@ -1404,7 +1463,7 @@ class _ProgressPanel extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: filled ? _teal : const Color(0xFFEAF1EF),
+                    color: filled ? _teal : kTealSoft,
                   ),
                   child: filled
                       ? const Icon(
@@ -1528,36 +1587,6 @@ class _GentleNote extends StatelessWidget {
   );
 }
 
-class _NotchClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height * .72);
-    path.cubicTo(
-      size.width * .83,
-      size.height * .72,
-      size.width * .79,
-      size.height * .98,
-      size.width * .5,
-      size.height * .98,
-    );
-    path.cubicTo(
-      size.width * .21,
-      size.height * .98,
-      size.width * .17,
-      size.height * .72,
-      0,
-      size.height * .72,
-    );
-    return path..close();
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
 /// Round, quiet icon button used in the Today header.
 class _HeaderIcon extends StatelessWidget {
   const _HeaderIcon({
@@ -1577,14 +1606,14 @@ class _HeaderIcon extends StatelessWidget {
       onTap: onTap,
       customBorder: const CircleBorder(),
       child: Container(
-        width: 34,
-        height: 34,
+        width: 36,
+        height: 36,
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-          color: kTealSoft,
+          color: kOnInkSoft,
           shape: BoxShape.circle,
         ),
-        child: Icon(icon, size: 18, color: _muted),
+        child: Icon(icon, size: 18, color: kWhite),
       ),
     ),
   );
@@ -1598,11 +1627,10 @@ class _MilosButton extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     onTap: onTap,
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F5F2),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFCDE8E1)),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+      decoration: const BoxDecoration(
+        color: kOnInkSoft,
+        borderRadius: BorderRadius.all(Radius.circular(999)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1620,8 +1648,8 @@ class _MilosButton extends StatelessWidget {
             'Milos',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: _teal,
+              fontWeight: FontWeight.w800,
+              color: kWhite,
             ),
           ),
         ],
