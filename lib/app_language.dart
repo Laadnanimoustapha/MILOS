@@ -94,8 +94,8 @@ class LanguageChoicePage extends StatelessWidget {
                   ),
                 ),
                 // ── Option cards, lifted over the hero edge ──
-                Padding(
-                  padding: const EdgeInsets.only(top: -40),
+                Transform.translate(
+                  offset: const Offset(0, -40),
                   child: Column(
                     children: [
                       _LanguageCard(

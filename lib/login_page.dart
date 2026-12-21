@@ -138,9 +138,11 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
               // ── Form card, lifted over the hero edge ──
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, -48, 18, 32),
-                child: Center(
+              Transform.translate(
+                offset: const Offset(0, -48),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
+                  child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
                   child: Container(
@@ -255,6 +257,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ),
+              ),
               ),
               ),
             ],
