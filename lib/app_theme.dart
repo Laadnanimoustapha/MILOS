@@ -5,29 +5,28 @@ import 'task.dart';
 
 // ─── Shared palette & localization helpers (used across all pages) ───────────
 
-// The core palette — unchanged by design. The redesign keeps these anchors
-// (teal, ink, paper) and changes everything *around* them: shapes, depth,
-// typography and structure.
-const kTeal = Color(0xFF4CAF9E);
-const kInk = Color(0xFF253533);
-const kMuted = Color(0xFF82908D);
-const kPaper = Color(0xFFF5F8F7);
+// NIMOS calm-paper palette. The ONE decorative accent is sage; everything else
+// is paper, ink and gray. See designe.md for the full specification.
+const kTeal = Color(0xFF7FA695); // sage accent (kept name: referenced everywhere)
+const kInk = Color(0xFF3B403A); // primary text / dark surfaces (warm)
+const kMuted = Color(0xFF8C918A); // secondary text (warm gray)
+const kPaper = Color(0xFFF7F6F1); // warm canvas
 const kDanger = Color(0xFFE74C3C);
 const kOrange = Color(0xFFC36E36);
 
 // Extended design tokens — single source of truth for the whole UI.
 const kWhite = Color(0xFFFFFFFF);
-const kBorder = Color(0xFFE9EFED);
-const kTealSoft = Color(0xFFE8F5F2); // tinted teal surface (chips, badges)
-const kTealPressed = Color(0xFF3E9187);
+const kBorder = Color(0xFFE4E3DC); // warm hairline — the primary separator
+const kTealSoft = Color(0xFFEAF1ED); // sage tint (badges, checked states)
+const kTealPressed = Color(0xFF6B9181);
 const kDangerSoft = Color(0xFFFDECEA);
 const kAmberSoft = Color(0xFFFFF4EC);
 const kSky = Color(0xFFA3DAF5); // supportive accent, small markers only
 
-/// Light text that sits on the ink surface (headers, dark cards).
-const kOnInk = Color(0xFFB7C7C4);
+/// Light text on warm-dark surfaces.
+const kOnInk = Color(0xFFB9BEB6);
 
-/// Faint white overlay for controls resting on ink (icon buttons, chips).
+/// Faint white overlay for controls resting on dark surfaces.
 const kOnInkSoft = Color(0x1FFFFFFF);
 
 String localized(bool arabic, String english, String arabicText) =>
@@ -38,8 +37,7 @@ bool isSameDate(DateTime a, DateTime b) =>
 
 // ─── Spacing, radius & typography tokens ─────────────────────────────────────
 
-/// 4-point spacing scale. Use instead of magic numbers so rhythm matches
-/// across every screen.
+/// 4-point spacing scale. Calm layouts are generous: prefer the larger steps.
 abstract final class Gap {
   static const double xs = 4;
   static const double sm = 8;
@@ -50,78 +48,74 @@ abstract final class Gap {
   static const double xxxl = 32;
 }
 
-/// Corner radius scale. The redesign runs much rounder: cards are soft
-/// rectangles, controls are capsules.
+/// Corner radius scale — deliberately SMALL (hairline aesthetic, no pills
+/// except genuine capsules).
 abstract final class AppRadius {
-  static const double sm = 12;
-  static const double md = 16;
-  static const double lg = 24;
-  static const double xl = 28;
-  static const double sheet = 32;
+  static const double sm = 6;
+  static const double md = 10;
+  static const double lg = 14;
+  static const double xl = 18;
+  static const double sheet = 24;
   static const double pill = 999;
 }
 
-/// Typography scale — heavier and tighter than the stock Material look.
-/// System sans-serif only — no bundled fonts (release size stays flat).
+/// Typography scale — light weights, wide tracking on labels. System sans
+/// only, no bundled fonts.
 abstract final class AppText {
   static const display = TextStyle(
-    fontSize: 44,
-    height: 1.02,
-    letterSpacing: -2,
-    fontWeight: FontWeight.w800,
-    color: kInk,
+    fontSize: 40,
+    height: 1.1,
+    letterSpacing: -1,
+    fontWeight: FontWeight.w400,
+    color: kMuted,
   );
   static const pageTitle = TextStyle(
-    fontSize: 26,
-    height: 1.1,
-    letterSpacing: -.9,
-    fontWeight: FontWeight.w800,
+    fontSize: 24,
+    height: 1.2,
+    letterSpacing: -.3,
+    fontWeight: FontWeight.w500,
     color: kInk,
   );
   static const section = TextStyle(
-    fontSize: 16,
-    letterSpacing: -.3,
-    fontWeight: FontWeight.w800,
+    fontSize: 15,
+    letterSpacing: .1,
+    fontWeight: FontWeight.w600,
     color: kInk,
   );
-  static const body = TextStyle(fontSize: 14, height: 1.4, color: kInk);
-  static const caption = TextStyle(fontSize: 12, height: 1.4, color: kMuted);
+  static const body = TextStyle(fontSize: 15, height: 1.5, color: kInk);
+  static const caption = TextStyle(fontSize: 13, height: 1.45, color: kMuted);
   static const label = TextStyle(
     fontSize: 11,
-    letterSpacing: .7,
-    fontWeight: FontWeight.w700,
+    letterSpacing: 1.2,
+    fontWeight: FontWeight.w600,
     color: kMuted,
   );
   static const overline = TextStyle(
-    fontSize: 10,
-    letterSpacing: 1.6,
-    fontWeight: FontWeight.w800,
+    fontSize: 11,
+    letterSpacing: 2,
+    fontWeight: FontWeight.w500,
     color: kMuted,
   );
 }
 
-/// Depth tokens — the redesign trades hairline borders for soft shadow.
+/// Depth tokens — content is flat; these remain only for transient overlays
+/// (dialogs, snackbars, temporary cards during the progressive rebuild).
 const kShadowSoft = BoxShadow(
-  color: Color(0x14253533),
-  blurRadius: 24,
-  offset: Offset(0, 8),
+  color: Color(0x0A253533),
+  blurRadius: 12,
+  offset: Offset(0, 3),
 );
 
 const kShadowStrong = BoxShadow(
-  color: Color(0x29253533),
-  blurRadius: 36,
-  offset: Offset(0, 14),
+  color: Color(0x14253533),
+  blurRadius: 18,
+  offset: Offset(0, 6),
 );
 
 // ─── App theme ───────────────────────────────────────────────────────────────
 
-/// The one `ThemeData` behind every screen.
-///
-/// The redesign language, in one place:
-/// * **Ink app bars** — every screen opens with a dark header band.
-/// * **Capsule controls** — buttons, fields, snackbars and menus are pills.
-/// * **Shadow depth** — cards float on soft shadow instead of hairlines.
-/// * **Teal accents** — indicators, focus rings and highlights stay teal.
+/// The one `ThemeData` behind every screen — NIMOS calm-paper language:
+/// flat surfaces, hairlines, sage accent, quiet buttons, light inputs.
 abstract final class MilosTheme {
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
@@ -137,9 +131,9 @@ abstract final class MilosTheme {
       error: kDanger,
     );
 
-    OutlineInputBorder outline(Color color, {double width = 1.5}) =>
+    OutlineInputBorder outline(Color color, {double width = 1.2}) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -150,43 +144,41 @@ abstract final class MilosTheme {
       fontFamily: 'Roboto',
 
       appBarTheme: AppBarThemeData(
-        backgroundColor: kInk,
+        backgroundColor: kPaper,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: kWhite,
+        foregroundColor: kInk,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        iconTheme: const IconThemeData(color: kWhite),
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        iconTheme: const IconThemeData(color: kInk),
         titleTextStyle: const TextStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.5,
-          color: kWhite,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: .2,
+          color: kInk,
         ),
       ),
 
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.transparent,
+        backgroundColor: kPaper,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: kTeal,
-        height: 66,
+        indicatorColor: Colors.transparent,
+        height: 64,
         elevation: 0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? kWhite : kMuted,
-            size: 24,
+            color: states.contains(WidgetState.selected) ? kTeal : kMuted,
+            size: 22,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
-            fontSize: 11,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w800
-                : FontWeight.w600,
-            letterSpacing: .2,
-            color: states.contains(WidgetState.selected) ? kInk : kMuted,
+            fontSize: 10,
+            letterSpacing: 1.4,
+            fontWeight: FontWeight.w600,
+            color: states.contains(WidgetState.selected) ? kTeal : kMuted,
           ),
         ),
       ),
@@ -194,26 +186,28 @@ abstract final class MilosTheme {
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: kTeal,
         foregroundColor: kWhite,
-        elevation: 6,
+        elevation: 0,
         focusElevation: 0,
-        highlightElevation: 10,
-        shape: StadiumBorder(),
+        highlightElevation: 0,
+        shape: CircleBorder(),
       ),
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: kTeal,
           foregroundColor: kWhite,
-          disabledBackgroundColor: const Color(0xFFBFD9D4),
+          disabledBackgroundColor: const Color(0xFFD8DEDA),
           disabledForegroundColor: kWhite,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           textStyle: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
             letterSpacing: .3,
           ),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -221,21 +215,25 @@ abstract final class MilosTheme {
           foregroundColor: kTeal,
           textStyle: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: kInk,
-          side: const BorderSide(color: kBorder, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+          side: const BorderSide(color: kBorder, width: 1.2),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
           ),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -243,33 +241,34 @@ abstract final class MilosTheme {
       ),
 
       cardTheme: const CardThemeData(
-        color: kWhite,
+        color: kPaper,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+          side: BorderSide(color: kBorder),
         ),
       ),
 
       dialogTheme: const DialogThemeData(
         backgroundColor: kWhite,
         surfaceTintColor: Colors.transparent,
-        elevation: 6,
-        shadowColor: Color(0x29253533),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.xl)),
+          side: BorderSide(color: kBorder),
         ),
         titleTextStyle: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.4,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+          letterSpacing: .1,
           color: kInk,
         ),
         contentTextStyle: TextStyle(
           fontSize: 14,
-          height: 1.45,
+          height: 1.5,
           color: kMuted,
         ),
       ),
@@ -280,7 +279,7 @@ abstract final class MilosTheme {
         elevation: 0,
         clipBehavior: Clip.antiAlias,
         showDragHandle: true,
-        dragHandleColor: Color(0xFFD7DFDD),
+        dragHandleColor: kBorder,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(AppRadius.sheet),
@@ -296,17 +295,17 @@ abstract final class MilosTheme {
         labelStyle: const TextStyle(fontSize: 14, color: kMuted),
         floatingLabelStyle: const TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: kTeal,
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
+          horizontal: 16,
+          vertical: 15,
         ),
         enabledBorder: outline(kBorder),
-        focusedBorder: outline(kTeal, width: 1.8),
+        focusedBorder: outline(kTeal, width: 1.4),
         errorBorder: outline(kDanger),
-        focusedErrorBorder: outline(kDanger, width: 1.8),
+        focusedErrorBorder: outline(kDanger, width: 1.4),
         border: outline(kBorder),
       ),
 
@@ -314,11 +313,13 @@ abstract final class MilosTheme {
         backgroundColor: kInk,
         contentTextStyle: const TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
           color: kWhite,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
       ),
 
       dividerTheme: const DividerThemeData(
@@ -330,7 +331,7 @@ abstract final class MilosTheme {
       textSelectionTheme: const TextSelectionThemeData(
         cursorColor: kTeal,
         selectionHandleColor: kTeal,
-        selectionColor: Color(0xFFBFE6E0),
+        selectionColor: Color(0xFFDCE9E3),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
@@ -339,22 +340,21 @@ abstract final class MilosTheme {
               : kWhite,
         ),
         checkColor: const WidgetStatePropertyAll(kWhite),
-        side: const BorderSide(color: kBorder, width: 1.6),
+        side: const BorderSide(color: kBorder, width: 1.5),
         shape: const CircleBorder(),
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? kTeal
-              : const Color(0xFFD7DFDD),
+              : const Color(0xFFD9D8D2),
         ),
         thumbColor: const WidgetStatePropertyAll(kWhite),
       ),
       popupMenuTheme: const PopupMenuThemeData(
         color: kWhite,
         surfaceTintColor: Colors.transparent,
-        elevation: 6,
-        shadowColor: Color(0x29253533),
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
           side: BorderSide(color: kBorder),

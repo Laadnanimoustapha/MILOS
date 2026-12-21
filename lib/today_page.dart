@@ -831,11 +831,9 @@ Review the day honestly and suggest one small step for tomorrow.''';
             )
           : null,
       bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        decoration: BoxDecoration(
-          color: kWhite,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: const [kShadowSoft],
+        decoration: const BoxDecoration(
+          color: kPaper,
+          border: Border(top: BorderSide(color: kBorder)),
         ),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
@@ -852,7 +850,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
               ),
               selectedIcon: const Icon(
                 Icons.check_circle_rounded,
-                color: kWhite,
+                color: kTeal,
               ),
               label: _text('Tasks', 'المهام'),
             ),
@@ -860,13 +858,13 @@ Review the day honestly and suggest one small step for tomorrow.''';
               icon: const Icon(Icons.self_improvement_rounded, color: _muted),
               selectedIcon: const Icon(
                 Icons.self_improvement_rounded,
-                color: kWhite,
+                color: kTeal,
               ),
               label: _text('Habits', 'العادات'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.insights_rounded, color: _muted),
-              selectedIcon: const Icon(Icons.insights_rounded, color: kWhite),
+              selectedIcon: const Icon(Icons.insights_rounded, color: kTeal),
               label: _text('Dashboard', 'التقدم'),
             ),
           ],

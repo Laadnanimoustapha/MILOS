@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 
-/// Shared building blocks for every screen. Pages compose these instead of
-/// re-declaring cards, headers and empty states, so the product reads as one
-/// system. Zero dependencies — Flutter SDK widgets only.
+/// Shared building blocks for every screen — NIMOS calm-paper language:
+/// flat surfaces on the canvas, hairline separators, sage labels. Zero
+/// dependencies — Flutter SDK widgets only.
 
-/// White working surface that floats on soft shadow (hairline only when a
-/// tinted/amber banner explicitly asks for a border).
+/// Content surface that sits ON the paper: warm fill, hairline border, small
+/// radius, never a shadow (designe.md: hierarchy comes from whitespace).
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -15,7 +15,7 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.color,
     this.radius = AppRadius.lg,
-    this.borderColor,
+    this.borderColor = kBorder,
     this.flat = false,
   });
 
@@ -24,31 +24,27 @@ class AppCard extends StatelessWidget {
   final Color? color;
   final double radius;
 
-  /// When set, the card draws this hairline instead of a shadow (banners).
+  /// Hairline color; pass null for a borderless (pure whitespace) card.
   final Color? borderColor;
 
-  /// Opt out of depth entirely (cards that sit on other cards).
+  /// Kept for call-site compatibility — cards are always flat now.
   final bool flat;
 
   @override
-  Widget build(BuildContext context) {
-    final shadowed = !flat && borderColor == null;
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? kWhite,
-        borderRadius: BorderRadius.circular(radius),
-        border: borderColor == null ? null : Border.all(color: borderColor!),
-        boxShadow: shadowed ? const [kShadowSoft] : null,
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: padding,
+    decoration: BoxDecoration(
+      color: color ?? kPaper,
+      borderRadius: BorderRadius.circular(radius),
+      border: borderColor == null ? null : Border.all(color: borderColor),
+    ),
+    child: child,
+  );
 }
 
-/// Screen heading for the redesign: a teal accent bar, a heavy display title
-/// and a muted one-line subtitle.
+/// Screen heading: quiet page title + muted subtitle. No decorative bars —
+/// the calm direction earns hierarchy from type alone.
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
@@ -65,22 +61,13 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Container(
-        width: 5,
-        height: 44,
-        margin: const EdgeInsetsDirectional.only(end: 14, top: 2),
-        decoration: BoxDecoration(
-          color: kTeal,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-        ),
-      ),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: AppText.pageTitle),
             const SizedBox(height: Gap.xs),
-            Text(subtitle, style: AppText.caption.copyWith(fontSize: 13)),
+            Text(subtitle, style: AppText.caption),
           ],
         ),
       ),
@@ -89,8 +76,8 @@ class PageHeader extends StatelessWidget {
   );
 }
 
-/// Section heading inside a page: heavy label led by a short teal dash,
-/// with an optional trailing action.
+/// Section heading: sage UPPERCASE tracked label — the signature NIMOS
+/// marker (Arabic titles are unaffected by upper-casing).
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,
@@ -108,21 +95,12 @@ class SectionHeader extends StatelessWidget {
     padding: padding,
     child: Row(
       children: [
-        Container(
-          width: 18,
-          height: 5,
-          margin: const EdgeInsetsDirectional.only(end: 10, top: 4),
-          decoration: BoxDecoration(
-            color: kTeal,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-          ),
-        ),
         Expanded(
           child: Text(
-            title,
+            title.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.section,
+            style: AppText.overline.copyWith(color: kTeal),
           ),
         ),
         ?trailing,
@@ -131,8 +109,7 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
-/// Empty state for the redesign: inverted ink disc with a teal glyph, heavy
-/// title, helper line.
+/// Empty state: hairline circle with an outline sage glyph, quiet copy.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -149,27 +126,28 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppCard(
+    borderColor: null,
     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 34),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 60,
-          height: 60,
+          width: 58,
+          height: 58,
           decoration: const BoxDecoration(
-            color: kInk,
             shape: BoxShape.circle,
+            border: Border.fromBorderSide(BorderSide(color: kBorder)),
           ),
-          child: Icon(icon, size: 28, color: kTeal),
+          child: Icon(icon, size: 26, color: kTeal),
         ),
         const SizedBox(height: Gap.lg),
         Text(
           title,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.3,
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -.1,
             color: kInk,
           ),
         ),
@@ -177,7 +155,7 @@ class EmptyState extends StatelessWidget {
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, height: 1.45, color: kMuted),
+          style: const TextStyle(fontSize: 13, height: 1.5, color: kMuted),
         ),
         if (action case final action?) ...[
           const SizedBox(height: Gap.lg),
@@ -188,14 +166,14 @@ class EmptyState extends StatelessWidget {
   );
 }
 
-/// Small pill badge for counts and statuses.
+/// Small pill badge for counts and statuses — sage tint on paper.
 class AppPill extends StatelessWidget {
   const AppPill({
     super.key,
     required this.child,
     this.background = kTealSoft,
     this.foreground = kTeal,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
   });
 
   final Widget child;
@@ -213,8 +191,8 @@ class AppPill extends StatelessWidget {
     child: DefaultTextStyle(
       style: TextStyle(
         fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: .3,
+        fontWeight: FontWeight.w600,
+        letterSpacing: .6,
         color: foreground,
       ),
       child: child,
