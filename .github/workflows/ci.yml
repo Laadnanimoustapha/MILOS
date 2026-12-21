@@ -60,19 +60,26 @@ jobs:
           # next "MM:SS +N [-M]:" line.
           next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
 
-          # Full stacks push the actual exception messages far above the
-          # [E] line — pull "The following message was thrown:" blocks out
-          # of the whole log so root causes reach the annotations.
+          # Full stacks push the real exception messages far above the [E]
+          # line — pull the text between every "EXCEPTION CAUGHT" header and
+          # its separator rule so root causes reach the annotations.
           msgs = []
           for idx, l in enumerate(lines):
-              if "The following message was thrown:" in l:
+              if "EXCEPTION CAUGHT" in l:
                   block = []
-                  for k in range(idx + 1, min(idx + 14, len(lines))):
+                  for k in range(idx + 1, min(idx + 16, len(lines))):
                       s = lines[k].strip()
-                      if s.startswith("\u2550") or s.startswith("When the exception"):
+                      if not s:
+                          continue
+                      if len(s) > 8 and set(s) <= set("═─= "):
                           break
-                      if s:
-                          block.append(s)
+                      if s.startswith("When the exception") or s.startswith(
+                          "This was caught"
+                      ) or s.startswith("User-created"):
+                          break
+                      block.append(s)
+                      if len(block) >= 8:
+                          break
                   if block:
                       msgs.append(" ".join(block))
           seen = set()
