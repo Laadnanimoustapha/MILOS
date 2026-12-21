@@ -59,6 +59,29 @@ jobs:
           # block prints ABOVE that line; detail continues below until the
           # next "MM:SS +N [-M]:" line.
           next_run = re.compile(r"^\d\d:\d\d \+\d+(?: -\d+)?:")
+
+          # Full stacks push the actual exception messages far above the
+          # [E] line — pull "The following message was thrown:" blocks out
+          # of the whole log so root causes reach the annotations.
+          msgs = []
+          for idx, l in enumerate(lines):
+              if "The following message was thrown:" in l:
+                  block = []
+                  for k in range(idx + 1, min(idx + 14, len(lines))):
+                      s = lines[k].strip()
+                      if s.startswith("\u2550") or s.startswith("When the exception"):
+                          break
+                      if s:
+                          block.append(s)
+                  if block:
+                      msgs.append(" ".join(block))
+          seen = set()
+          for n, m in enumerate(msgs, 1):
+              if m in seen:
+                  continue
+              seen.add(m)
+              print(f"::error title=EXCEPTION MESSAGE {n}::{m[:1500]}")
+
           failures = []
           i = 0
           while i < len(lines):
