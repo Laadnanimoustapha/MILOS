@@ -1227,7 +1227,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_tasks.isNotEmpty)
+                      if (pendingToday > 0)
                         AppPill(
                           child: Text(
                             _text(
@@ -1236,7 +1236,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
                             ),
                           ),
                         ),
-                      if (_tasks.isNotEmpty) const SizedBox(width: 10),
+                      if (pendingToday > 0) const SizedBox(width: 10),
                       GestureDetector(
                         onTap: _openArchive,
                         child: Text(
@@ -1597,7 +1597,16 @@ class _ProgressPanel extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: filled ? _teal : kTealSoft,
+                    color: filled
+                        ? _teal
+                        : i > DateTime.now().weekday - 1
+                        ? kBorder
+                        : i == DateTime.now().weekday - 1
+                        ? kPaper
+                        : kMuted.withValues(alpha: 0.25),
+                    border: !filled && i == DateTime.now().weekday - 1
+                        ? Border.all(color: kInk, width: 2)
+                        : null,
                   ),
                   child: filled
                       ? const Icon(
@@ -1619,6 +1628,16 @@ class _ProgressPanel extends StatelessWidget {
               ],
             );
           }),
+        ),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: weekDots.where((d) => d).length / 7,
+            minHeight: 8,
+            backgroundColor: kInk.withValues(alpha: 0.15),
+            valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
+          ),
         ),
       ],
     ),
