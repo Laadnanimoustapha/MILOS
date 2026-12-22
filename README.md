@@ -104,7 +104,7 @@ as the project (GPL-3.0-or-later), with attribution retained.
 
 ## License
 
-Copyright (C) 2026 Mustapha Laadnani.
+Copyright (C) 2026 Moustapha Laadnani.
 
 Licensed under the **GNU General Public License v3.0 or later** — see
 [`LICENSE`](LICENSE).
