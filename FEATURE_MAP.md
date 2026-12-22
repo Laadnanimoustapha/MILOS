@@ -18,7 +18,7 @@ listed here must exist in the rebuilt app unless the owner cuts it explicitly.
 - **Quick create**: title only → defaults (today, one later reminder, normal priority, no repeat).
 - **More options** (same sheet): importance `NORMAL / NECESSARY / SUPER NECESSARY`; schedule mode **range** (start–end window) or **fixed** (point in time); date; repeat `none / daily / weekly / monthly / custom (every N days|weeks|months)`; **skill/learning** type reuses AddSkillSheet.
 - **List**: grouped by date via `DateSectionHeader` (count pill, "Move to Today" rollover action); focus-task row gets accent bar.
-- **Task row**: animated done-checkbox (custom painter with burst), title (strikethrough when done), skill-progress chip `📚 Skill: x%`, importance label + time window + repeat suffix, popup menu → Details / Remind tomorrow / **Mark as Failed** / Delete.
+- **Task row**: animated done-checkbox (custom painter with burst), title (strikethrough when done), skill-progress chip `Skill: x%`, importance label + time window + repeat suffix, popup menu → Details / Remind tomorrow / **Mark as Failed** / Delete.
 - **Task details sheet**: full edit + delete + completion.
 - **States**: done, **failed** (feeds dashboard + streaks), overdue (rolls into Today via headers).
 - **Archive page**: past/finished tasks in sections, view + restore.

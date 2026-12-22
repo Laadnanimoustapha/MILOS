@@ -45,7 +45,7 @@
   - Reset to 1 if previous `last_date` was not yesterday.
 
 - [ ] **2.2 Streak Flame Badge in Header**
-  - `🔥 X days` badge in progress panel using warm orange `#E67E22`.
+  - `X days` badge in progress panel using warm orange `#E67E22`.
 
 - [ ] **2.3 7-Day Consistency Dots (Mon – Sun)**
   - Row of 7 small `Container` widgets under the progress ring:
