@@ -244,17 +244,38 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
     }
   }
 
+  bool _serverObscured = true;
+
   Future<void> _editServerUrl() async {
     final ctrl = TextEditingController(text: _serverUrl);
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_t('Server URL', 'رابط الخادم')),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: AuthStore.defaultServerUrl),
+        content: StatefulBuilder(
+          builder: (ctx, setSB) {
+            return TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              obscureText: _serverObscured,
+              decoration: InputDecoration(
+                hintText: AuthStore.defaultServerUrl,
+                suffixIcon: IconButton(
+                  tooltip: _serverObscured
+                      ? _t('Show', 'إظهار')
+                      : _t('Hide', 'إخفاء'),
+                  icon: Icon(
+                    _serverObscured
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                  ),
+                  onPressed: () =>
+                      setSB(() => _serverObscured = !_serverObscured),
+                ),
+              ),
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -507,8 +528,8 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 _t(
-                  'The report is generated after this time, with up to 15 minutes of Vercel jitter. Open MILOS and use Sync now to fetch it as a new chat; retry later if delayed.',
-                  'يتم إنشاء التقرير بعد هذا الوقت مع احتمال تأخير 15 دقيقة من Vercel. افتح MILOS واستخدم «مزامنة الآن» لجلبه كمحادثة جديدة، وأعد المحاولة إذا تأخر.',
+                  'The report is generated after this time, with up to 15 minutes of delay. Open Milos and use Sync now to fetch it as a new chat; retry later if delayed.',
+                  'يتم إنشاء التقرير بعد هذا الوقت مع احتمال تأخير 15 دقيقة. افتح ميلوس واستخدم «مزامنة الآن» لجلبه كمحادثة جديدة، وأعد المحاولة إذا تأخر.',
                 ),
                 style: const TextStyle(fontSize: 12, color: muted),
               ),

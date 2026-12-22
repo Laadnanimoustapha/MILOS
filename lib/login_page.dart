@@ -101,12 +101,14 @@ class _LoginPageState extends State<LoginPage> {
                         color: kOnInkSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/milos_logo.webp',
-                          width: 76,
-                          height: 76,
-                          fit: BoxFit.cover,
+                      child: const Center(
+                        child: Text(
+                          'M',
+                          style: TextStyle(
+                            fontSize: 35,
+                            fontWeight: FontWeight.w800,
+                            color: kInk,
+                          ),
                         ),
                       ),
                     ),

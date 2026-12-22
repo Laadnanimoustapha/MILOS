@@ -283,7 +283,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                         ),
                         if (_showMore) ...[
                           const SizedBox(height: 12),
-                          _FormLabel(_text('PRIORITY', 'الأولوية')),
+                          _FormLabel(_text('Priority', 'الأولوية')),
                           const SizedBox(height: 8),
                           Container(
                             width: double.infinity,
@@ -318,12 +318,12 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                                   TaskImportance.normal =>
                                                     _text('Normal', 'عادية'),
                                                   TaskImportance.necessary =>
-                                                    _text('Necessary', 'مهمة'),
+                                                    _text('Important', 'مهمة'),
                                                   TaskImportance
                                                       .superNecessary =>
                                                     _text(
-                                                      'Super\nnecessary',
-                                                      'مهمة جداً',
+                                                      'High',
+                                                      'عالية',
                                                     ),
                                                 },
                                                 maxLines: 2,
@@ -349,7 +349,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           if (_importance == TaskImportance.superNecessary &&
                               _scheduleMode == TaskScheduleMode.range) ...[
                             const SizedBox(height: 14),
-                            _FormLabel(_text('REMIND ME EVERY', 'ذكّرني كل')),
+                            _FormLabel(_text('Remind me every', 'ذكّرني كل')),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 7,
@@ -377,7 +377,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             ),
                           ],
                           const SizedBox(height: 20),
-                          _FormLabel(_text('DATE', 'التاريخ')),
+                          _FormLabel(_text('Date', 'التاريخ')),
                           const SizedBox(height: 7),
                           _PickerButton(
                             icon: Icons.calendar_today_rounded,
@@ -385,7 +385,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             onTap: _pickDate,
                           ),
                           const SizedBox(height: 18),
-                          _FormLabel(_text('REMINDER TYPE', 'نوع التذكير')),
+                          _FormLabel(_text('Reminder type', 'نوع التذكير')),
                           const SizedBox(height: 7),
                           _ChoiceRow<TaskScheduleMode>(
                             values: TaskScheduleMode.values,
@@ -402,7 +402,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             }),
                           ),
                           const SizedBox(height: 18),
-                          _FormLabel(_text('REPEAT', 'التكرار')),
+                          _FormLabel(_text('Repeat', 'التكرار')),
                           const SizedBox(height: 7),
                           DropdownButtonFormField<TaskRepeat>(
                             initialValue: _repeat,
@@ -501,8 +501,8 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           const SizedBox(height: 18),
                           _FormLabel(
                             _scheduleMode == TaskScheduleMode.fixed
-                                ? _text('REMIND ME AT', 'ذكّرني عند')
-                                : _text('REMINDER WINDOW', 'فترة التذكير'),
+                                ? _text('Remind me at', 'ذكّرني عند')
+                                : _text('Reminder window', 'فترة التذكير'),
                           ),
                           const SizedBox(height: 7),
                           if (_scheduleMode == TaskScheduleMode.range)
@@ -585,13 +585,12 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                   child: SizedBox(
                     width: double.infinity,
                     height: 52,
-                    child: FilledButton.icon(
+                    child: FilledButton(
                       onPressed: _save,
-                      icon: const Icon(Icons.add_rounded),
                       label: Text(_text('Save task', 'حفظ المهمة')),
                       style: FilledButton.styleFrom(
                         backgroundColor: _teal,
-                        foregroundColor: Colors.white,
+                        foregroundColor: kInk,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),

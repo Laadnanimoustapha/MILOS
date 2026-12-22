@@ -263,7 +263,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Skill Title
-                        _label(_t('SKILL NAME', 'اسم المهارة')),
+                        _label(_t('Skill name', 'اسم المهارة')),
                         const SizedBox(height: 7),
                         TextField(
                           controller: _titleController,
@@ -322,8 +322,8 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                               ),
                                               TaskImportance.superNecessary =>
                                                 _t(
-                                                  'High Priority',
-                                                  'عالية جداً',
+                                                  'High',
+                                                  'عالية',
                                                 ),
                                             },
                                             style: TextStyle(
@@ -345,7 +345,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         const SizedBox(height: 18),
 
                         // Reminder window mode
-                        _label(_t('PRACTICE TIME MODE', 'نمط وقت الممارسة')),
+                        _label(_t('Practice time mode', 'نمط وقت الممارسة')),
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -397,7 +397,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           )
                         else
                           _pickerTile(
-                            label: _t('PRACTICE AT', 'وقت الممارسة'),
+                            label: _t('Practice at', 'وقت الممارسة'),
                             time: _from.format(context),
                             onTap: () => _pickTime(start: true),
                           ),
@@ -409,7 +409,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           children: [
                             _label(
                               _t(
-                                'SKILL MILESTONE STEPS',
+                                'Skill milestone steps',
                                 'خطوات ومراحل المهارة',
                               ),
                             ),

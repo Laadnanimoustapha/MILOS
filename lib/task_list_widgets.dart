@@ -94,6 +94,7 @@ class _AnimatedDoneCheckboxState extends State<AnimatedDoneCheckbox>
             scale: _scaleAnim.value,
             child: GestureDetector(
               onTap: () => widget.onChanged(!isDone),
+              child: ClipRect(
               child: CustomPaint(
                 painter: _CheckboxPainter(
                   progress: _controller.value,
@@ -104,6 +105,7 @@ class _AnimatedDoneCheckboxState extends State<AnimatedDoneCheckbox>
                   borderColor: kBorder,
                 ),
                 size: const Size(28, 28),
+              ),
               ),
             ),
           );

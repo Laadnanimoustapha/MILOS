@@ -11,10 +11,11 @@ const kCard = Color(0xFF1E1E1E); // cards inside ink panels
 const kTeal = Color(0xFF18BFAE); // THE accent
 const kTealDeep = Color(0xFF0E3B37); // dark teal pill backgrounds
 const kTealPressed = Color(0xFF12A496);
+const kTealInk = Color(0xFF0A6B60); // accessible teal for TEXT on cream
 const kTealSoft = Color(0xFFD9F5F2); // light teal tint on cream
 const kAmber = Color(0xFFE8951E); // the spark
 const kAmberDeep = Color(0xFF4A3410); // dark amber pill backgrounds
-const kMuted = Color(0xFF6F6B63); // warm gray on cream
+const kMuted = Color(0xFF5E5A52); // warm gray on cream (AA contrast)
 const kOnDark = Color(0xFFA8A8A8); // muted text on ink
 const kWhite = Color(0xFFFFFFFF);
 const kBorder = Color(0xFFE2DDD0); // cream hairline
@@ -33,6 +34,11 @@ const kAmberSoft = Color(0xFFFDEBCB); // amber tint on cream
 
 String localized(bool arabic, String english, String arabicText) =>
     arabic ? arabicText : english;
+
+/// "1 day" / "3 days" — proper English plural, simple Arabic plural.
+String daysLabel(int n, bool arabic) => arabic
+    ? '$n ${n == 1 ? 'يوم' : 'أيام'}'
+    : '$n ${n == 1 ? 'day' : 'days'}';
 
 bool isSameDate(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
@@ -206,7 +212,7 @@ abstract final class MilosTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: kTeal,
+          foregroundColor: kTealInk,
           textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w800,
@@ -342,7 +348,7 @@ abstract final class MilosTheme {
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? kTeal
-              : const Color(0xFFD8D4C9),
+              : const Color(0xFFB5AFA1),
         ),
         thumbColor: const WidgetStatePropertyAll(kInk),
       ),
@@ -457,8 +463,8 @@ String dateLabel(BuildContext context, DateTime date, bool arabic) {
 
 const importanceLabels = {
   TaskImportance.normal: 'NORMAL',
-  TaskImportance.necessary: 'NECESSARY',
-  TaskImportance.superNecessary: 'SUPER NECESSARY',
+  TaskImportance.necessary: 'IMPORTANT',
+  TaskImportance.superNecessary: 'HIGH',
 };
 const importanceColors = {
   TaskImportance.normal: kTeal,

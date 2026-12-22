@@ -455,6 +455,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   Future<void> _addTask() async {
     final draft = await showModalBottomSheet<Task>(
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -513,7 +514,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       barrierDismissible: true,
       barrierLabel: _text('Day complete', 'اكتمل اليوم'),
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, _, _) => AlertDialog(
+      pageBuilder: (_, _, _) => _CelebrationAutoClose(
+        child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -543,13 +545,6 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           child: child,
         ),
       ),
-    );
-    unawaited(
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-      }),
     );
   }
 
@@ -592,6 +587,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   void _showTaskDetails(Task task) {
     showModalBottomSheet<void>(
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -768,6 +764,91 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   /// Returns a dynamic time-of-day greeting.
+  /// First-run setup checklist shown instead of zero metrics.
+  Widget _firstRunChecklist() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: const BoxDecoration(
+      color: kInk,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _text('GET STARTED', 'ابدأ هنا'),
+          style: const TextStyle(
+            fontSize: 11,
+            letterSpacing: 1.6,
+            fontWeight: FontWeight.w700,
+            color: kTeal,
+          ),
+        ),
+        const SizedBox(height: 14),
+        _firstRunStep(
+          '1',
+          _text('Add your first task', 'أضف مهمتك الأولى'),
+          _text('Add task', 'إضافة'),
+          _addTask,
+        ),
+        const SizedBox(height: 10),
+        _firstRunStep(
+          '2',
+          _text('Build a habit', 'ابنِ عادة'),
+          _text('Open', 'فتح'),
+          () => setState(() => _currentTab = 1),
+        ),
+        const SizedBox(height: 10),
+        _firstRunStep(
+          '3',
+          _text('Check in this evening', 'راجع يومك هذا المساء'),
+          null,
+          null,
+        ),
+      ],
+    ),
+  );
+
+  Widget _firstRunStep(
+    String n,
+    String text,
+    String? cta,
+    VoidCallback? onTap,
+  ) => Row(
+    children: [
+      Container(
+        width: 26,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: kTeal,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          n,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: kInk,
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: kWhite,
+          ),
+        ),
+      ),
+      if (cta != null)
+        TextButton(onPressed: onTap, child: Text(cta)),
+    ],
+  );
+
   /// Masthead stat row: big bold number, uppercase micro-label, hairline.
   Widget _mastheadStat(String value, String label, Color color) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
@@ -843,15 +924,15 @@ Review the day honestly and suggest one small step for tomorrow.''';
               onPressed: _addTask,
               icon: const Icon(Icons.add_rounded),
               label: Text(
-                _text('Add', 'إضافة'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+                _text('New task', 'مهمة جديدة'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             )
           : null,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: kPaper,
-          border: Border(top: BorderSide(color: kTeal, width: 3)),
+          border: Border(top: BorderSide(color: kTeal, width: 6)),
         ),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
@@ -938,6 +1019,10 @@ Review the day honestly and suggest one small step for tomorrow.''';
   }) {
     final taskRows = _buildGroupedRows();
     final hasTasks = _tasks.where((t) => !t.done && !t.failed).isNotEmpty;
+    final firstRun =
+        _tasks.isEmpty &&
+        _habits.isEmpty &&
+        _prayerCounts.values.every((v) => v == 0);
     // Pre-header widgets that scroll together with the task list.
     final headerWidgets = <Widget>[
       Stack(
@@ -984,12 +1069,6 @@ Review the day honestly and suggest one small step for tomorrow.''';
                 ),
                 const Spacer(),
                 _HeaderIcon(
-                  tooltip: _text('Archive', 'الأرشيف'),
-                  icon: Icons.inventory_2_outlined,
-                  onTap: _openArchive,
-                ),
-                const SizedBox(width: 6),
-                _HeaderIcon(
                   tooltip: _text('Settings', 'الإعدادات'),
                   icon: Icons.settings_outlined,
                   onTap: _openSettings,
@@ -1022,42 +1101,45 @@ Review the day honestly and suggest one small step for tomorrow.''';
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: kTealPressed,
+                      color: kTealInk,
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 26),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _HeaderRing(progress: progress, arabic: _arabic),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _mastheadStat(
-                        '$_todayTotal',
-                        _text('TOTAL TASKS', 'المهام الكلية'),
-                        kInk,
-                      ),
-                      _mastheadStat(
-                        '$_completed',
-                        _text('COMPLETED', 'منجزة'),
-                        kTeal,
-                      ),
-                      _mastheadStat(
-                        '$pendingToday',
-                        _text('IN PROGRESS', 'قيد التنفيذ'),
-                        kAmber,
-                      ),
-                    ],
+            if (firstRun)
+              _firstRunChecklist()
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _HeaderRing(progress: progress, arabic: _arabic),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _mastheadStat(
+                          '$_todayTotal',
+                          _text('TOTAL TASKS', 'المهام الكلية'),
+                          kInk,
+                        ),
+                        _mastheadStat(
+                          '$_completed',
+                          _text('COMPLETED', 'منجزة'),
+                          kTeal,
+                        ),
+                        _mastheadStat(
+                          '$pendingToday',
+                          _text('IN PROGRESS', 'قيد التنفيذ'),
+                          kAmber,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),
@@ -1093,8 +1175,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
                           Expanded(
                             child: Text(
                               _text(
-                                'MILOS v${_pendingUpdate!.version} is available → Settings',
-                                'يتوفر MILOS v${_pendingUpdate!.version} ← الإعدادات',
+                                'Milos v${_pendingUpdate!.version} is available → Settings',
+                                'يتوفر Milos v${_pendingUpdate!.version} ← الإعدادات',
                               ),
                               style: const TextStyle(
                                 fontSize: 12,
@@ -1115,17 +1197,20 @@ Review the day honestly and suggest one small step for tomorrow.''';
                       ),
                     ),
                   ),
+                if (!firstRun)
                 _NextUpCard(
                   task: focusTask,
                   habit: _nextHabit,
                   prayerCounts: _prayerCounts,
                   arabic: _arabic,
+                  hasHabits: _habits.isNotEmpty,
                   onTask: focusTask == null
                       ? null
                       : () => _showTaskDetails(focusTask),
                   onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
                   onHabit: _nextHabit == null ? null : _completeNextHabit,
                 ),
+                if (!firstRun) ...[
                 const SizedBox(height: 12),
                 _ProgressPanel(
                   completed: _completed,
@@ -1134,23 +1219,23 @@ Review the day honestly and suggest one small step for tomorrow.''';
                   streakCount: _streakCount,
                   weekDots: _weekDots,
                 ),
+                ],
                 const SizedBox(height: 25),
                 SectionHeader(
                   title: _text('Your tasks', 'مهامك'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppPill(
-                        child: Text(
-                          _tasks.isEmpty
-                              ? _text('Start fresh', 'ابدأ الآن')
-                              : _text(
-                                  '$pendingToday left',
-                                  '$pendingToday متبقية',
-                                ),
+                      if (_tasks.isNotEmpty)
+                        AppPill(
+                          child: Text(
+                            _text(
+                              '$pendingToday left',
+                              '$pendingToday متبقية',
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
+                      if (_tasks.isNotEmpty) const SizedBox(width: 10),
                       GestureDetector(
                         onTap: _openArchive,
                         child: Text(
@@ -1173,6 +1258,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
       ),
     ];
     final footerWidgets = <Widget>[
+      if (_tasks.isNotEmpty) ...[
       const SizedBox(height: 5),
       _EveningClose(
         arabic: _arabic,
@@ -1183,6 +1269,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
         tomorrowTitle: tomorrowTask?.title,
         onCoach: () => _openEveningCoach(tomorrowTask),
       ),
+      ],
       const SizedBox(height: 5),
       _GentleNote(arabic: _arabic),
       const SizedBox(height: 110),
@@ -1196,21 +1283,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
     if (!hasTasks) {
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 0),
-        child: Column(
-          children: [
-            ...headerWidgets,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: _EmptyTasks(arabic: _arabic),
-                ),
-              ),
-            ),
-            ...footerWidgets,
-          ],
-        ),
+        child: Column(children: [...headerWidgets, ...footerWidgets]),
       );
     }
 
@@ -1256,6 +1329,7 @@ class _NextUpCard extends StatelessWidget {
     required this.habit,
     required this.prayerCounts,
     required this.arabic,
+    required this.hasHabits,
     this.onTask,
     this.onPrayer,
     this.onHabit,
@@ -1263,6 +1337,7 @@ class _NextUpCard extends StatelessWidget {
 
   final Task? task;
   final HabitItem? habit;
+  final bool hasHabits;
   final Map<String, int> prayerCounts;
   final bool arabic;
   final VoidCallback? onTask;
@@ -1341,7 +1416,12 @@ class _NextUpCard extends StatelessWidget {
                 fontSize: 12,
                 color: kMuted,
               ),
-              title: Text(_t('Prayers still at zero', 'صلوات لم تُسجل بعد')),
+              title: Text(
+                _t(
+                  'Prayers — ${5 - pendingPrayers.length}/5 today',
+                  'الصلوات — ${5 - pendingPrayers.length}/5 اليوم',
+                ),
+              ),
               subtitle: Text(
                 pendingPrayers.isEmpty
                     ? _t('All five checked', 'تم تسجيل الصلوات الخمس')
@@ -1371,7 +1451,15 @@ class _NextUpCard extends StatelessWidget {
               title: Text(_t('Next habit', 'العادة التالية')),
               subtitle: Text(
                 habit == null
-                    ? _t('Every habit is done today', 'كل العادات منجزة اليوم')
+                    ? (hasHabits
+                          ? _t(
+                              'Every habit is done today',
+                              'كل العادات منجزة اليوم',
+                            )
+                          : _t(
+                              'No habits yet — add your first',
+                              'لا توجد عادات بعد — أضف أول عادة',
+                            ))
                     : arabic
                     ? habit!.titleAr
                     : habit!.titleEn,
@@ -1596,10 +1684,10 @@ class _EveningClose extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: FilledButton.icon(
               onPressed: onCoach,
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: Text(t('Review with Milos', 'راجع اليوم مع ميلوس')),
+              label: Text(t('Analyze with Milos', 'حلل يومك مع ميلوس')),
             ),
           ),
         ],
@@ -1656,7 +1744,7 @@ class _HeaderRing extends StatelessWidget {
           child: CircularProgressIndicator(
             value: progress,
             strokeWidth: 9,
-            backgroundColor: kInk,
+            backgroundColor: kBorder,
             valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
           ),
         ),
@@ -1760,4 +1848,27 @@ class _MilosButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+
+/// Closes the day-complete celebration on its own — never pops another route.
+class _CelebrationAutoClose extends StatefulWidget {
+  const _CelebrationAutoClose({required this.child});
+  final Widget child;
+
+  @override
+  State<_CelebrationAutoClose> createState() => _CelebrationAutoCloseState();
+}
+
+class _CelebrationAutoCloseState extends State<_CelebrationAutoClose> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
