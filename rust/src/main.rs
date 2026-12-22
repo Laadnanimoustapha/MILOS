@@ -443,6 +443,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/ai/chat", post(ai_chat))
         .route("/api/ai/chat/stream", post(ai_chat_stream))
         .route("/api/mcp", post(mcp_endpoint).get(mcp_probe))
+        .route("/api/auth/pats", post(create_pat).get(list_pats))
+        .route("/api/auth/pats/:id", delete(delete_pat))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
@@ -2649,9 +2651,13 @@ async fn mcp_probe() -> StatusCode {
 
 async fn mcp_endpoint(
     State(state): State<AppState>,
-    auth: AuthUser,
+    auth: McpAuth,
     Json(payload): Json<Value>,
 ) -> Response {
+    let auth = AuthUser {
+        user_id: auth.user_id,
+        email: auth.email,
+    };
     match payload {
         Value::Array(items) => {
             let mut out = Vec::new();
@@ -3800,5 +3806,263 @@ mod mcp_tests {
         assert_eq!(counts["pending"], 1);
         assert_eq!(counts["done"], 1);
         assert_eq!(counts["failed"], 1);
+    }
+}
+
+// ─── Personal API keys (MCP connectors) ───────────────────────────────────────
+// Long-lived, revocable keys users mint in the app's Settings → API keys and
+// paste into an AI app's connector (sent as "Authorization: Bearer <key>").
+// Keys are ONLY accepted by the MCP endpoint (McpAuth), never by regular API
+// routes, so a leaked key cannot clear a backup or reach admin endpoints.
+// Storage: user_pats { _id, user_id, key_id (public12-hex lookup), name,
+// argon2 PHC hash of the full key, created_at }.
+
+use rand_core::RngCore;
+
+#[derive(Serialize, Deserialize)]
+struct PatDoc {
+    #[serde(rename = "_id")]
+    id: ObjectId,
+    user_id: String,
+    key_id: String,
+    name: String,
+    hash: String,
+    created_at: BsonDateTime,
+}
+
+/// `milos_pat_<12 hex>_<52 hex>` — key_id is the public lookup handle.
+fn generate_pat() -> (String, String) {
+    let mut id_bytes = [0u8; 6];
+    let mut secret_bytes = [0u8; 26];
+    OsRng.fill_bytes(&mut id_bytes);
+    OsRng.fill_bytes(&mut secret_bytes);
+    let key_id: String = id_bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let secret: String = secret_bytes.iter().map(|b| format!("{b:02x}")).collect();
+    (key_id.clone(), format!("milos_pat_{key_id}_{secret}"))
+}
+
+fn pat_key_id(token: &str) -> Option<&str> {
+    let rest = token.strip_prefix("milos_pat_")?;
+    let (id, secret) = rest.split_once('_')?;
+    if id.len() != 12 || secret.len() < 16 {
+        return None;
+    }
+    if !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    if !secret.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(id)
+}
+
+fn pat_hash(key: &str) -> Result<String, ApiError> {
+    let salt = SaltString::generate(&mut OsRng);
+    Argon2::default()
+        .hash_password(key.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
+fn pat_verify(key: &str, hash: &str) -> bool {
+    let parsed = match PasswordHash::new(hash) {
+        Ok(p) => p,
+        Err(_) => return false,
+    };
+    Argon2::default()
+        .verify_password(key.as_bytes(), &parsed)
+        .is_ok()
+}
+
+async fn verify_pat(state: &AppState, token: &str) -> Result<String, ApiError> {
+    let key_id = pat_key_id(token)
+        .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Invalid API key".into()))?;
+    let pats: Collection<PatDoc> = require_db(state)?.collection("user_pats");
+    let found = pats
+        .find_one(doc! { "key_id": key_id })
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let pat = found
+        .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Invalid or revoked API key".into()))?;
+    if !pat_verify(token, &pat.hash) {
+        return Err(ApiError(
+            StatusCode::UNAUTHORIZED,
+            "Invalid or revoked API key".into(),
+        ));
+    }
+    Ok(pat.user_id)
+}
+
+/// Auth for /api/mcp: accepts either the normal JWT or a personal API key.
+struct McpAuth {
+    user_id: String,
+    email: String,
+}
+
+#[async_trait]
+impl FromRequestParts<AppState> for McpAuth {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let auth_header = parts
+            .headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .ok_or_else(|| {
+                ApiError(
+                    StatusCode::UNAUTHORIZED,
+                    "Missing Authorization header".into(),
+                )
+            })?;
+
+        let token = auth_header
+            .strip_prefix("Bearer ")
+            .ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "Invalid Bearer token".into()))?;
+
+        if token.starts_with("milos_pat_") {
+            let user_id = verify_pat(state, token).await?;
+            return Ok(McpAuth {
+                user_id,
+                email: String::new(),
+            });
+        }
+
+        let decoded = decode::<Claims>(
+            token,
+            &DecodingKey::from_secret(state.jwt_secret.as_bytes()),
+            &Validation::default(),
+        )
+        .map_err(|_| ApiError(StatusCode::UNAUTHORIZED, "Invalid or expired token".into()))?;
+
+        Ok(McpAuth {
+            user_id: decoded.claims.sub,
+            email: decoded.claims.email,
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct CreatePatRequest {
+    name: Option<String>,
+}
+
+async fn create_pat(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(payload): Json<CreatePatRequest>,
+) -> Result<Json<Value>, ApiError> {
+    let pats: Collection<PatDoc> = require_db(&state)?.collection("user_pats");
+    let existing = pats
+        .count_documents(doc! { "user_id": &auth.user_id })
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    if existing >= 10 {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "Key limit reached (10). Revoke an existing key first.".into(),
+        ));
+    }
+    let name = payload
+        .name
+        .map(|n| n.trim().chars().take(64).collect::<String>())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "AI connector".into());
+    let (key_id, key) = generate_pat();
+    let hash = pat_hash(&key)?;
+    let id = ObjectId::new();
+    pats.insert_one(doc! {
+        "_id": id,
+        "user_id": &auth.user_id,
+        "key_id": key_id,
+        "name": name,
+        "hash": hash,
+        "created_at": BsonDateTime::now(),
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(json!({ "id": id.to_hex(), "name": name, "key": key })))
+}
+
+async fn list_pats(
+    State(state): State<AppState>,
+    auth: AuthUser,
+) -> Result<Json<Value>, ApiError> {
+    let pats: Collection<PatDoc> = require_db(&state)?.collection("user_pats");
+    let mut cursor = pats
+        .find(doc! { "user_id": &auth.user_id })
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut keys = Vec::new();
+    while let Some(pat) = cursor
+        .try_next()
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    {
+        keys.push(json!({
+            "id": pat.id.to_hex(),
+            "name": pat.name,
+            "created_at": pat.created_at.timestamp_millis(),
+        }));
+    }
+    Ok(Json(json!({ "keys": keys })))
+}
+
+async fn delete_pat(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let object_id = ObjectId::parse_str(&id)
+        .map_err(|_| ApiError(StatusCode::BAD_REQUEST, "Invalid key id".into()))?;
+    let pats: Collection<PatDoc> = require_db(&state)?.collection("user_pats");
+    let result = pats
+        .delete_one(doc! { "_id": object_id, "user_id": &auth.user_id })
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    if result.deleted_count == 0 {
+        return Err(ApiError(StatusCode::NOT_FOUND, "Key not found".into()));
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[cfg(test)]
+mod pat_tests {
+    use super::*;
+
+    #[test]
+    fn generated_pat_has_expected_shape() {
+        let (key_id, key) = generate_pat();
+        assert_eq!(key_id.len(), 12);
+        assert!(key_id.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(key.starts_with("milos_pat_"));
+        assert_eq!(pat_key_id(&key), Some(key_id.as_str()));
+        let secret = key.split('_').nth(3).expect("secret segment");
+        assert_eq!(secret.len(), 52);
+        assert!(secret.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn pat_key_id_rejects_malformed_tokens() {
+        assert_eq!(pat_key_id("milos_pat_abc"), None);
+        assert_eq!(pat_key_id("short"), None);
+        assert_eq!(pat_key_id("milos_pat_zzzzzzzzzzzz_deadbeefcafe"), None);
+        assert_eq!(pat_key_id("milos_pat_123456789abc"), None);
+        assert_eq!(pat_key_id("milos_pat_123456789abc_1"), None);
+    }
+
+    #[test]
+    fn pat_hash_roundtrip() {
+        let (_, key) = generate_pat();
+        let hash = match pat_hash(&key) {
+            Ok(h) => h,
+            Err(_) => panic!("hashing failed"),
+        };
+        assert!(pat_verify(&key, &hash));
+        let (_, other) = generate_pat();
+        assert!(!pat_verify(&other, &hash));
+        assert!(!pat_verify(&key, "not-a-hash"));
     }
 }
