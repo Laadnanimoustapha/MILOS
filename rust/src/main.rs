@@ -3973,13 +3973,13 @@ async fn create_pat(
     let (key_id, key) = generate_pat();
     let hash = pat_hash(&key)?;
     let id = ObjectId::new();
-    pats.insert_one(doc! {
-        "_id": id,
-        "user_id": &auth.user_id,
-        "key_id": key_id,
-        "name": name,
-        "hash": hash,
-        "created_at": BsonDateTime::now(),
+    pats.insert_one(PatDoc {
+        id,
+        user_id: auth.user_id.clone(),
+        key_id,
+        name: name.clone(),
+        hash,
+        created_at: BsonDateTime::now(),
     })
     .await
     .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
