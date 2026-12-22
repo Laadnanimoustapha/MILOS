@@ -2590,7 +2590,7 @@ mod tests {
         assert!(!report.contains("Missed (2)"));
         assert!(report.contains("Daily habits: 1/2"));
         assert!(report.contains("Prayers recorded: 2"));
-        assert!(report.contains("Streak resets today: 1"));
+        assert!(report.contains("Streak resets: 1"));
     }
 }
 
