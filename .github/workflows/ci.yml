@@ -147,6 +147,33 @@ jobs:
           path: test.log
           retention-days: 7
 
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+
+      - name: Build backend
+        run: cargo build
+
+      - name: Run backend tests
+        run: cargo test
+
   size:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
