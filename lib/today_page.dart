@@ -920,14 +920,10 @@ Review the day honestly and suggest one small step for tomorrow.''';
     final progress = _todayTotal == 0 ? 0.0 : _completed / _todayTotal;
     final scaffold = Scaffold(
       floatingActionButton: _currentTab == 0
-          ? FloatingActionButton.extended(
+          ? FloatingActionButton(
               heroTag: 'add_fab',
               onPressed: _addTask,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(
-                _text('New task', 'مهمة جديدة'),
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+              child: const Icon(Icons.add_rounded),
             )
           : null,
       bottomNavigationBar: Container(

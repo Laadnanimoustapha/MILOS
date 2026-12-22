@@ -169,12 +169,12 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      heightFactor: 0.94,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: FractionallySizedBox(
+        heightFactor: 0.94,
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,

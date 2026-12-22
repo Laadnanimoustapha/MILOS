@@ -177,12 +177,11 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
         onBack: () => setState(() => _category = TaskCategory.regular),
       );
     }
-    return FractionallySizedBox(
-      heightFactor: _showMore ? .92 : .58,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: FractionallySizedBox(
+        heightFactor: keyboard > 0 ? 1.0 : (_showMore ? .92 : .58),
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,

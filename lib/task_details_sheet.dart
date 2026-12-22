@@ -298,9 +298,13 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
     );
     final dateStr = _dateLabel(context, _remindAt, widget.arabic);
 
-    return FractionallySizedBox(
-      heightFactor: .85,
-      child: Container(
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: FractionallySizedBox(
+        heightFactor: .85,
+        child: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -643,6 +647,7 @@ class _TaskDetailsSheetState extends State<TaskDetailsSheet> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
