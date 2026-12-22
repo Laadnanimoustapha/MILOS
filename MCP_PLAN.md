@@ -3,8 +3,10 @@
 > **Status (2026-12-22): P0 + P1 are implemented** — `/api/mcp` ships read tools
 > (today, tasks, archive, skills, progress) and task/skill write tools (create, update,
 > complete, delete) inside the Rust server, with unit tests and a `backend` CI job.
-> Remaining: P2 (per-key progress merge + progress write tools + PATs + rate limits)
-> and P3 (prompts/resources). Setup guide: `MCP_SETUP.md`.
+> Remaining: P2 (per-key progress merge + progress write tools + rate limits)
+> and P3 (prompts/resources). **Personal API keys shipped** (`POST/GET/DELETE /api/auth/pats`,
+> minted in the app's Settings → API keys, accepted only by `/api/mcp`).
+> Setup guide: `MCP_SETUP.md`.
 >
 > Goal: let external AI clients (Claude, ChatGPT, Cursor, any MCP-capable "cloud" agent)
 > read and act on the user's MILOS data — today's tasks, habits, streaks, skills, reports —

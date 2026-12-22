@@ -177,8 +177,12 @@ jobs:
             echo "::error title=Rust build::$(printf '%.1500s' "$l")"
           done
           if [ "$code" -ne 0 ]; then
-            grep -A8 -E "^error(\[|:)" build.log | head -160
-            tail -30 build.log
+            grep -E "error|panic|not found|failed|cannot|undefined|denied" build.log | head -40 | while IFS= read -r l; do
+              echo "::error title=Rust build detail::$(printf '%.1500s' "$l")"
+            done
+            tail -40 build.log | while IFS= read -r l; do
+              echo "::error title=Rust build tail::$(printf '%.1500s' "$l")"
+            done
             exit 1
           fi
           tail -3 build.log

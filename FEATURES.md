@@ -34,7 +34,7 @@ failed: json['failed'] as bool? ?? false,
 *File: `lib/main.dart`*
 
 - In `_TaskTile` long-press menu (or task details sheet), add **"Mark as Failed"** option.
-- Failed tasks show a red ❌ icon instead of the green checkmark ring.
+- Failed tasks show a red cross icon instead of the green checkmark ring.
 - Failed tasks move out of the main list (like done tasks) into the **Archive**.
 - In `archive_page.dart`: show failed tasks in a separate "Failed" section with a red left-border accent.
 
@@ -42,8 +42,8 @@ failed: json['failed'] as bool? ?? false,
 | State | Icon | Color |
 |:------|:-----|:------|
 | Pending | ○ ring | Teal `#4CAF9E` |
-| Done | ✓ filled | Teal `#4CAF9E` |
-| Failed | ✕ filled | Red `#E74C3C` |
+| Done | check filled | Teal `#4CAF9E` |
+| Failed | cross filled | Red `#E74C3C` |
 | In Progress | ◑ half | Orange `#E67E22` |
 
 **Size impact:** `+~0.3 KB` Dart. No new packages.
@@ -70,7 +70,7 @@ failed: json['failed'] as bool? ?? false,
 *File: `lib/dashboard_page.dart`*
 
 - In the **Today Overview** section, add a third stat tile alongside **Done** and **Pending**:
-  - 🔴 **Failed** count (today)
+  - **Failed** count (today)
 - In the **Weekly Task Chart** (`CustomPainter`): add a red segment on each day's bar for failed tasks (stacked bar: green = done, red = failed, grey = remaining).
 - Weekly summary text: *"This week: X done, Y failed, Z pending."*
 - Pass `failedCount` to the AI Analysis prompt so Milos can comment on failure patterns.
@@ -133,7 +133,7 @@ static Future<Map<String, bool>> loadPrayers([String? dateKey]) async { ... } //
 ### B.2 — Prayer Count UI in `habits_page.dart`
 *File: `lib/habits_page.dart`*
 
-- Replace the single ✓/✗ checkbox per prayer with a **counter row**:
+- Replace the single done/not-done checkbox per prayer with a **counter row**:
   ```
   [−]  Fajr · الفجر   ×2  [+]
   ```
@@ -393,13 +393,13 @@ In the existing Settings page, add an **"Check for Updates"** section:
 │                                          │
 │  [Check for Updates]  ← teal button      │
 │                                          │
-│ ✓ Up to date   /  ⬇ v1.2.0 available   │
+│ Up to date      /  v1.2.0 available     │
 │   [Open Download Page]  ← opens browser  │
 └─────────────────────────────────────────┘
 ```
 
 - **"Check for Updates"** button: calls `UpdateService.checkForUpdate()` on demand; shows a `CircularProgressIndicator` while loading.
-- Result shown inline: "Up to date ✓" or "v1.x.x available — tap to download".
+- Result shown inline: "Up to date" or "v1.x.x available — tap to download".
 - **"Open Download Page"** link: opens the GitHub Releases page in the system browser using `dart:io` `Process.run(['am', 'start', ...])` on Android — or simpler: a plain `Text` with the URL the user can copy.
 
 > [!NOTE]

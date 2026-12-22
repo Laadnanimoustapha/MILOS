@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
@@ -219,6 +220,9 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
   bool _dailyReportEnabled = false;
   TimeOfDay _dailyReportTime = const TimeOfDay(hour: 20, minute: 0);
   bool _syncing = false;
+  List<Map<String, dynamic>> _apiKeys = const [];
+  bool _loadingKeys = false;
+  bool _creatingKey = false;
 
   @override
   void initState() {
@@ -241,6 +245,185 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
           minute: int.parse(parts[1]),
         );
       });
+    }
+    if (session.token != null) {
+      _loadApiKeys();
+    }
+  }
+
+  Future<void> _loadApiKeys() async {
+    if (mounted) setState(() => _loadingKeys = true);
+    try {
+      final keys = await ApiClient.listApiKeys();
+      if (mounted) setState(() => _apiKeys = keys);
+    } catch (_) {
+      if (mounted) setState(() => _apiKeys = const []);
+    } finally {
+      if (mounted) setState(() => _loadingKeys = false);
+    }
+  }
+
+  String _keyCreatedLabel(Map<String, dynamic> key) {
+    final ms = key['created_at'];
+    if (ms is! int) return '';
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final mm = d.month.toString().padLeft(2, '0');
+    final dd = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$mm-$dd';
+  }
+
+  Future<void> _createApiKey() async {
+    if (_creatingKey) return;
+    final ctrl = TextEditingController(text: 'AI connector');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('New API key', 'مفتاح API جديد')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLength: 64,
+          decoration: InputDecoration(
+            labelText: _t('Name', 'الاسم'),
+            hintText: _t('AI connector', 'موصل الذكاء الاصطناعي'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: Text(_t('Create', 'إنشاء')),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (name == null || !mounted) return;
+    setState(() => _creatingKey = true);
+    try {
+      final key = await ApiClient.createApiKey(name.trim());
+      if (!mounted) return;
+      await _showNewApiKey(key);
+      await _loadApiKeys();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_t('Could not create the key.', 'تعذر إنشاء المفتاح.')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _creatingKey = false);
+    }
+  }
+
+  Future<void> _showNewApiKey(String key) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('Copy your API key', 'انسخ مفتاح API')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _t(
+                'Copy it now - it will not be shown again.',
+                'انسخه الآن - لن يُعرض مرة أخرى.',
+              ),
+              style: const TextStyle(fontSize: 13, color: kMuted),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: kPaper,
+                border: Border.all(color: kBorder),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(
+                key,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: kInk,
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('Close', 'إغلاق')),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: key));
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  SnackBar(content: Text(_t('Copied', 'تم النسخ'))),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: Text(_t('Copy', 'نسخ')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteKey(Map<String, dynamic> key) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('Revoke this API key?', 'حذف هذا المفتاح؟')),
+        content: Text(
+          _t(
+            'Apps using this key lose access immediately. This cannot be undone.',
+            'ستفقد التطبيقات المستخدمة لهذا المفتاح الوصول فوراً. لا يمكن التراجع.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kDanger),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(_t('Revoke', 'حذف المفتاح')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final id = key['id'];
+    if (id is! String) return;
+    try {
+      await ApiClient.deleteApiKey(id);
+      await _loadApiKeys();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _t('Could not revoke the key.', 'تعذر حذف المفتاح.'),
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -785,6 +968,95 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _t('API keys', 'مفاتيح API'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.1,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _t(
+                      'Permanent keys for connecting AI apps (Claude, ChatGPT) to MILOS. Create one, paste it in the connector, revoke it anytime.',
+                      'مفاتيح دائمة لتوصيل تطبيقات الذكاء الاصطناعي (كلود، شات جي بي تي) بميلوس. أنشئ مفتاحاً والصقه في الموصل، وألغِه في أي وقت.',
+                    ),
+                    style: const TextStyle(fontSize: 12, color: muted),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_loadingKeys)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                    )
+                  else if (_apiKeys.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        _t('No API keys yet.', 'لا توجد مفاتيح API بعد.'),
+                        style: const TextStyle(fontSize: 13, color: muted),
+                      ),
+                    )
+                  else
+                    for (final key in _apiKeys)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.key_rounded, color: teal),
+                        title: Text(
+                          '${key['name']}',
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${_t('Created', 'أُنشئ')} ${_keyCreatedLabel(key)}',
+                          style: const TextStyle(fontSize: 12, color: muted),
+                        ),
+                        trailing: IconButton(
+                          tooltip: _t('Revoke', 'حذف'),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: kDanger,
+                          ),
+                          onPressed: () => _confirmDeleteKey(key),
+                        ),
+                      ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _creatingKey ? null : _createApiKey,
+                      icon: _creatingKey
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.add_rounded),
+                      label: Text(
+                        _t('Create API key', 'إنشاء مفتاح API'),
                       ),
                     ),
                   ),

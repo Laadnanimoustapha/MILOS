@@ -70,5 +70,5 @@ progress, evening close, AI chat, archive, settings, language/RTL, reminders.
 
 ## Rebuild order
 
-1. ✅ Tokens + theme + designed placeholder shell
+1. Tokens + theme + designed placeholder shell
 2. Today → tasks → habits → dashboard → chat → settings/login

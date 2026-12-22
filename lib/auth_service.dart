@@ -158,6 +158,26 @@ class ApiClient {
     await _request('DELETE', '/api/backup/clear');
   }
 
+  static Future<List<Map<String, dynamic>>> listApiKeys() async {
+    final res = await _request('GET', '/api/auth/pats');
+    final keys = res['keys'];
+    if (keys is! List) return const [];
+    return keys.whereType<Map<String, dynamic>>().toList();
+  }
+
+  static Future<String> createApiKey(String name) async {
+    final res = await _request('POST', '/api/auth/pats', body: {'name': name});
+    final key = res['key'];
+    if (key is! String || key.isEmpty) {
+      throw const ApiException('Server did not return a key.');
+    }
+    return key;
+  }
+
+  static Future<void> deleteApiKey(String id) async {
+    await _request('DELETE', '/api/auth/pats/$id');
+  }
+
   static Future<Map<String, dynamic>> fetchAiModels({String? currentVersion}) {
     final query = (currentVersion != null && currentVersion.isNotEmpty)
         ? '?version=${Uri.encodeQueryComponent(currentVersion)}'
