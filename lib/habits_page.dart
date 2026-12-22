@@ -68,6 +68,35 @@ class _HabitsPageState extends State<HabitsPage> {
     }
   }
 
+  Future<void> _prayerCountDialog(String name, int current) async {
+    final ctrl = TextEditingController(text: '$current');
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('Extra count', 'العد الإضافي')),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: name),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(ctx, int.tryParse(ctrl.text.trim()) ?? current),
+            child: Text(_t('Save', 'حفظ')),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _prayerCounts[name] = result.clamp(0, 99).toInt());
+  }
+
   Future<void> _incrementPrayer(String prayer) async {
     await HabitStore.incrementPrayer(prayer);
     await _refreshPrayers();
@@ -277,7 +306,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     _t('Daily Prayers', 'الصلوات الخمس'),
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _ink,
                     ),
                   ),
@@ -285,7 +314,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     '$_prayersCompleted / 5 ${_t('prayed today', 'مُصلَّاة اليوم')}',
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _prayersCompleted == 5 ? _teal : _muted,
                     ),
                   ),
@@ -308,8 +337,8 @@ class _HabitsPageState extends State<HabitsPage> {
                       _t('All done', 'اكتملت'),
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: _teal,
+                        fontWeight: FontWeight.w700,
+                        color: kTealInk,
                       ),
                     ),
                   ],
@@ -328,126 +357,81 @@ class _HabitsPageState extends State<HabitsPage> {
           final isExtra = count >= 2;
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: prayed
-                    ? kTealSoft
-                    : kPaper,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: prayed
-                      ? _teal.withValues(alpha: 0.4)
-                      : kBorder,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                if (count == 0) {
+                  await _incrementPrayer(name);
+                } else {
+                  await _decrementPrayer(name);
+                }
+              },
+              onLongPress: () => _prayerCountDialog(name, count),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    prayed ? Icons.check_circle_rounded : Icons.circle_outlined,
-                    size: 18,
-                    color: prayed ? _teal : _muted,
+                decoration: BoxDecoration(
+                  color: prayed ? kTealSoft : kPaper,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: prayed ? _teal.withValues(alpha: 0.4) : kBorder,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _arabic ? nameAr : name,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: prayed ? _ink : _muted,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      prayed
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 18,
+                      color: prayed ? _teal : _muted,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _arabic ? nameAr : name,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _ink,
+                            ),
                           ),
+                          Text(
+                            _t('Total: $totalAllTime today', 'المجموع: $totalAllTime اليوم'),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: _muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isExtra)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
                         ),
-                        Text(
-                          '${_t("Total", "الإجمالي")}: $totalAllTime',
+                        decoration: BoxDecoration(
+                          color: kTealSoft,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '×$count',
                           style: const TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: _muted,
+                            fontWeight: FontWeight.w700,
+                            color: kTealInk,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  // Extra badge when prayed more than once
-                  if (isExtra)
-                    Container(
-                      margin: const EdgeInsets.only(right: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
                       ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF4EC),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: const Color(0xFFE07A30).withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Text(
-                        '×$count',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFFE07A30),
-                        ),
-                      ),
-                    ),
-                  // Decrement button
-                  GestureDetector(
-                    onTap: count > 0 ? () => _decrementPrayer(name) : null,
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: count > 0
-                            ? kDanger.withValues(alpha: 0.1)
-                            : kBorder,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.remove_rounded,
-                        size: 16,
-                        color: count > 0 ? kDanger : _muted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Count display
-                  SizedBox(
-                    width: 20,
-                    child: Text(
-                      '$count',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: prayed ? _teal : _muted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Increment button
-                  GestureDetector(
-                    onTap: () => _incrementPrayer(name),
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: kTealSoft,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.add_rounded,
-                        size: 16,
-                        color: _teal,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -455,8 +439,8 @@ class _HabitsPageState extends State<HabitsPage> {
         const SizedBox(height: 4),
         Text(
           _t(
-            'Tap + to record each prayer. Tap again to count extra (قضاء/sunnah).',
-            'اضغط + لتسجيل كل صلاة. اضغط مرة أخرى لحساب القضاء أو السنة.',
+            'Tap a prayer to mark it done. Long-press to adjust extra counts (qada / sunnah).',
+            'اضغط على الصلاة لتسجيلها. اضغط مطولاً لتعديل العد الإضافي (السنة أو القضاء).',
           ),
           style: const TextStyle(fontSize: 10, color: _muted),
         ),
@@ -480,7 +464,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     _t('Last 7 days history', 'سجل آخر ٧ أيام'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _teal,
                     ),
                   ),
@@ -511,7 +495,7 @@ class _HabitsPageState extends State<HabitsPage> {
                             .substring(0, _arabic ? 3 : 1),
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: _muted,
                         ),
                       ),
@@ -532,7 +516,7 @@ class _HabitsPageState extends State<HabitsPage> {
                         style: const TextStyle(
                           fontSize: 10,
                           color: _muted,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -555,7 +539,7 @@ class _HabitsPageState extends State<HabitsPage> {
                               '${day.value[p] ?? 0}',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: (day.value[p] ?? 0) >= 2
                                     ? const Color(0xFFE07A30)
                                     : (day.value[p] ?? 0) == 1
@@ -585,7 +569,7 @@ class _HabitsPageState extends State<HabitsPage> {
             _t('Streak Trackers', 'سلاسل الالتزام'),
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: _ink,
             ),
           ),
@@ -596,8 +580,8 @@ class _HabitsPageState extends State<HabitsPage> {
               _t('Add Streak', 'إضافة سلسلة'),
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _teal,
+                fontWeight: FontWeight.w700,
+                color: kTealInk,
               ),
             ),
           ),
@@ -649,7 +633,7 @@ class _HabitsPageState extends State<HabitsPage> {
                         title,
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: _ink,
                         ),
                       ),
@@ -661,12 +645,12 @@ class _HabitsPageState extends State<HabitsPage> {
                                 'اليوم 0 — البداية تصنع الفارق!',
                               )
                             : _t(
-                                '$count days clean and strong 🔥',
-                                '$count يوماً من الالتزام القوي 🔥',
+                                '${daysLabel(count, false)} clean and strong 🔥',
+                                '${daysLabel(count, true)} من الالتزام القوي 🔥',
                               ),
                         style: const TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFFE07A30),
                         ),
                       ),
@@ -680,7 +664,31 @@ class _HabitsPageState extends State<HabitsPage> {
                     size: 20,
                     color: _muted,
                   ),
-                  onPressed: () => _resetStreak(streak),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(_t('Reset streak?', 'تصفير السلسلة؟')),
+                        content: Text(
+                          _t(
+                            'Progress for this streak goes back to zero. This cannot be undone.',
+                            'سيعود تقدم هذه السلسلة إلى الصفر. لا يمكن التراجع.',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(_t('Cancel', 'إلغاء')),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(_t('Reset', 'تصفير')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true) _resetStreak(streak);
+                  },
                 ),
                 IconButton(
                   tooltip: _t('Delete', 'حذف'),
@@ -689,7 +697,31 @@ class _HabitsPageState extends State<HabitsPage> {
                     size: 18,
                     color: _muted,
                   ),
-                  onPressed: () => _deleteStreak(streak.id),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(_t('Delete streak?', 'حذف السلسلة؟')),
+                        content: Text(
+                          _t(
+                            'This resets your streak progress. This cannot be undone.',
+                            'سيؤدي هذا إلى تصفير تقدم سلسلتك. لا يمكن التراجع.',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(_t('Cancel', 'إلغاء')),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(_t('Delete', 'حذف')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await _deleteStreak(streak.id);
+                  },
                 ),
               ],
             ),
@@ -709,7 +741,7 @@ class _HabitsPageState extends State<HabitsPage> {
             _t('Daily Habits', 'العادات اليومية'),
             style: const TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: _ink,
             ),
           ),
@@ -720,8 +752,8 @@ class _HabitsPageState extends State<HabitsPage> {
               _t('Add Habit', 'إضافة عادة'),
               style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: _teal,
+                fontWeight: FontWeight.w700,
+                color: kTealInk,
               ),
             ),
           ),
@@ -731,11 +763,19 @@ class _HabitsPageState extends State<HabitsPage> {
       if (_habits.isEmpty)
         AppCard(
           padding: const EdgeInsets.all(18),
-          child: Center(
-            child: Text(
-              _t('No habits added yet.', 'لم تضف عادات بعد.'),
-              style: const TextStyle(fontSize: 12, color: _muted),
-            ),
+          child: Column(
+            children: [
+              Text(
+                _t('No habits added yet.', 'لم تضف عادات بعد.'),
+                style: const TextStyle(fontSize: 12, color: _muted),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _addCustomHabitDialog,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(_t('Add Habit', 'إضافة عادة')),
+              ),
+            ],
           ),
         )
       else
@@ -775,7 +815,7 @@ class _HabitsPageState extends State<HabitsPage> {
                     _arabic ? habit.titleAr : habit.titleEn,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: isDone ? _muted : _ink,
                       decoration: isDone ? TextDecoration.lineThrough : null,
                     ),
@@ -795,7 +835,7 @@ class _HabitsPageState extends State<HabitsPage> {
                       '🔥 ${habit.streak}',
                       style: const TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: Color(0xFFE07A30),
                       ),
                     ),
@@ -806,7 +846,31 @@ class _HabitsPageState extends State<HabitsPage> {
                     size: 16,
                     color: _muted,
                   ),
-                  onPressed: () => _deleteHabit(habit.id),
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(_t('Delete habit?', 'حذف العادة؟')),
+                        content: Text(
+                          _t(
+                            'This removes the habit and its history. This cannot be undone.',
+                            'سيؤدي هذا إلى حذف العادة وسجلها. لا يمكن التراجع.',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: Text(_t('Cancel', 'إلغاء')),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: Text(_t('Delete', 'حذف')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true) await _deleteHabit(habit.id);
+                  },
                 ),
               ],
             ),

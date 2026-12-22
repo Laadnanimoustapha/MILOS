@@ -101,12 +101,14 @@ class _LoginPageState extends State<LoginPage> {
                         color: kOnInkSoft,
                         shape: BoxShape.circle,
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/milos_logo.webp',
-                          width: 76,
-                          height: 76,
-                          fit: BoxFit.cover,
+                      child: const Center(
+                        child: Text(
+                          'M',
+                          style: TextStyle(
+                            fontSize: 35,
+                            fontWeight: FontWeight.w800,
+                            color: kInk,
+                          ),
                         ),
                       ),
                     ),
@@ -116,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 30,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -1,
                         color: kWhite,
                       ),
@@ -207,7 +209,7 @@ class _LoginPageState extends State<LoginPage> {
                               _error!,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: kDanger,
                               ),
                             ),

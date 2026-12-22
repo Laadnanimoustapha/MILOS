@@ -476,7 +476,7 @@ class _SessionList extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: _ink,
                             ),
                           ),
@@ -1145,7 +1145,7 @@ class _ChatViewState extends State<_ChatView> {
               children: [
                 Text(
                   _chatText(widget.arabic, 'Confirm deletion', 'تأكيد الحذف'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 6),
                 Text(_pendingDeletions.values.join(', ')),
@@ -1264,7 +1264,7 @@ class _ThoughtDisclosureState extends State<_ThoughtDisclosure> {
                       _headerLabel,
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: _muted,
                         height: 1.3,
                       ),
@@ -1330,12 +1330,14 @@ class _StreamingAnswer extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipOval(
-            child: Image.asset(
-              'assets/images/milos_logo.webp',
-              width: 28,
-              height: 28,
-              fit: BoxFit.cover,
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: kTeal, shape: BoxShape.circle),
+            child: const Text(
+              'M',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: kInk),
             ),
           ),
           const SizedBox(width: 8),
@@ -1384,12 +1386,14 @@ class _MessageBubble extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         if (!isUser) ...[
-          ClipOval(
-            child: Image.asset(
-              'assets/images/milos_logo.webp',
-              width: 28,
-              height: 28,
-              fit: BoxFit.cover,
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: kTeal, shape: BoxShape.circle),
+            child: const Text(
+              'M',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: kInk),
             ),
           ),
           const SizedBox(width: 8),
@@ -1578,7 +1582,7 @@ class _TaskApprovalPanel extends StatelessWidget {
                   ),
                   style: const TextStyle(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: _teal,
                   ),
                 ),
@@ -1610,7 +1614,7 @@ class _TaskApprovalPanel extends StatelessWidget {
                     onPressed: onApprove,
                     style: FilledButton.styleFrom(
                       backgroundColor: _teal,
-                      foregroundColor: Colors.white,
+                      foregroundColor: kInk,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1654,8 +1658,8 @@ class _TaskPreviewRow extends StatelessWidget {
     };
     final importanceLabels = {
       TaskImportance.normal: 'NORMAL',
-      TaskImportance.necessary: 'NECESSARY',
-      TaskImportance.superNecessary: 'SUPER NECESSARY',
+      TaskImportance.necessary: 'IMPORTANT',
+      TaskImportance.superNecessary: 'HIGH',
     };
 
     return Padding(
@@ -1671,7 +1675,7 @@ class _TaskPreviewRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: _ink,
               ),
             ),
@@ -1692,7 +1696,7 @@ class _TaskPreviewRow extends StatelessWidget {
                 _chatText(arabic, 'SKILL', 'مهارة'),
                 style: const TextStyle(
                   fontSize: 9,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: _teal,
                 ),
               ),
@@ -1704,12 +1708,12 @@ class _TaskPreviewRow extends StatelessWidget {
               switch (importance) {
                 TaskImportance.normal => 'عادية',
                 TaskImportance.necessary => 'مهمة',
-                TaskImportance.superNecessary => 'مهمة جداً',
+                TaskImportance.superNecessary => 'عالية جداً',
               },
             ),
             style: TextStyle(
               fontSize: 9,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: importanceColors[importance],
             ),
           ),
@@ -1837,12 +1841,14 @@ class _EmptyChat extends StatelessWidget {
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        ClipOval(
-          child: Image.asset(
-            'assets/images/milos_logo.webp',
-            width: 72,
-            height: 72,
-            fit: BoxFit.cover,
+        Container(
+          width: 72,
+          height: 72,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(color: kTeal, shape: BoxShape.circle),
+          child: const Text(
+            'M',
+            style: TextStyle(fontSize: 33, fontWeight: FontWeight.w800, color: kInk),
           ),
         ),
         const SizedBox(height: 14),
@@ -1851,7 +1857,7 @@ class _EmptyChat extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: _ink,
           ),
         ),

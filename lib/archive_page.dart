@@ -115,7 +115,7 @@ class _SectionHeader extends StatelessWidget {
         label,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: color,
         ),
       ),
@@ -130,7 +130,7 @@ class _SectionHeader extends StatelessWidget {
           '$count',
           style: TextStyle(
             fontSize: 10,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: color,
           ),
         ),
@@ -186,7 +186,7 @@ class _ArchivedTaskCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     color: _muted,
                     decoration: TextDecoration.lineThrough,
                     decorationColor: failed ? _red : _muted,

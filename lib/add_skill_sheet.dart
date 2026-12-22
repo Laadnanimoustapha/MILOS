@@ -169,12 +169,12 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      heightFactor: 0.94,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: FractionallySizedBox(
+        heightFactor: 0.94,
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -234,7 +234,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                 ),
                                 style: const TextStyle(
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                   color: _ink,
                                 ),
                               ),
@@ -263,7 +263,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Skill Title
-                        _label(_t('SKILL NAME', 'اسم المهارة')),
+                        _label(_t('Skill name', 'اسم المهارة')),
                         const SizedBox(height: 7),
                         TextField(
                           controller: _titleController,
@@ -322,13 +322,13 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                               ),
                                               TaskImportance.superNecessary =>
                                                 _t(
-                                                  'High Priority',
-                                                  'عالية جداً',
+                                                  'High',
+                                                  'عالية',
                                                 ),
                                             },
                                             style: TextStyle(
                                               fontSize: 12,
-                                              fontWeight: FontWeight.w600,
+                                              fontWeight: FontWeight.w700,
                                               color: _importance == priority
                                                   ? _teal
                                                   : _muted,
@@ -345,7 +345,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         const SizedBox(height: 18),
 
                         // Reminder window mode
-                        _label(_t('PRACTICE TIME MODE', 'نمط وقت الممارسة')),
+                        _label(_t('Practice time mode', 'نمط وقت الممارسة')),
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -397,7 +397,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           )
                         else
                           _pickerTile(
-                            label: _t('PRACTICE AT', 'وقت الممارسة'),
+                            label: _t('Practice at', 'وقت الممارسة'),
                             time: _from.format(context),
                             onTap: () => _pickTime(start: true),
                           ),
@@ -409,7 +409,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                           children: [
                             _label(
                               _t(
-                                'SKILL MILESTONE STEPS',
+                                'Skill milestone steps',
                                 'خطوات ومراحل المهارة',
                               ),
                             ),
@@ -417,7 +417,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                               '${_steps.length} ${_t("steps", "خطوات")}',
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: _teal,
                               ),
                             ),
@@ -478,7 +478,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                                 _dateLabel(_stepDate),
                                                 style: const TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontWeight: FontWeight.w700,
                                                   color: _ink,
                                                 ),
                                               ),
@@ -541,7 +541,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                       '${idx + 1}',
                                       style: const TextStyle(
                                         fontSize: 11,
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w700,
                                         color: _teal,
                                       ),
                                     ),
@@ -556,7 +556,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                                           step.title,
                                           style: const TextStyle(
                                             fontSize: 13,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: FontWeight.w700,
                                             color: _ink,
                                           ),
                                         ),
@@ -591,7 +591,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                             style: const TextStyle(
                               color: Color(0xFFC36E36),
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -623,7 +623,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
                         _t('Save Skill Track', 'حفظ مسار المهارة'),
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -642,7 +642,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
     style: const TextStyle(
       fontSize: 10,
       letterSpacing: 1.1,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       color: _muted,
     ),
   );
@@ -664,7 +664,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
           title,
           style: TextStyle(
             fontSize: 12,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: selected ? _teal : _muted,
           ),
         ),
@@ -692,7 +692,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
             label,
             style: const TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: _muted,
             ),
           ),
@@ -701,7 +701,7 @@ class _AddSkillSheetState extends State<AddSkillSheet> {
             time,
             style: const TextStyle(
               fontSize: 14,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: _ink,
             ),
           ),

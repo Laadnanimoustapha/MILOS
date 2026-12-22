@@ -398,7 +398,6 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     return null;
   }
 
-  String get _todayLabel => longDateLabel(DateTime.now(), _arabic);
 
   Future<void> _openArchive() async {
     await Navigator.of(context).push(
@@ -456,6 +455,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   Future<void> _addTask() async {
     final draft = await showModalBottomSheet<Task>(
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -514,7 +514,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       barrierDismissible: true,
       barrierLabel: _text('Day complete', 'اكتمل اليوم'),
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, _, _) => AlertDialog(
+      pageBuilder: (_, _, _) => _CelebrationAutoClose(
+        child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -524,7 +525,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
             Text(
               _text('A fine day’s work!', 'يوم رائع الإنجاز!'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
@@ -537,6 +538,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           ],
         ),
       ),
+      ),
       transitionBuilder: (_, animation, _, child) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(
@@ -544,13 +546,6 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           child: child,
         ),
       ),
-    );
-    unawaited(
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
-      }),
     );
   }
 
@@ -593,6 +588,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
 
   void _showTaskDetails(Task task) {
     showModalBottomSheet<void>(
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -769,18 +765,122 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   /// Returns a dynamic time-of-day greeting.
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) {
-      return _text('Good morning,', 'صباح الخير،');
-    } else if (hour < 17) {
-      return _text('Good afternoon,', 'مساء الخير،');
-    } else if (hour < 21) {
-      return _text('Good evening,', 'مساء النور،');
-    } else {
-      return _text('Good night,', 'تصبح على خير،');
-    }
-  }
+  /// First-run setup checklist shown instead of zero metrics.
+  Widget _firstRunChecklist() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: const BoxDecoration(
+      color: kInk,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _text('GET STARTED', 'ابدأ هنا'),
+          style: const TextStyle(
+            fontSize: 11,
+            letterSpacing: 1.6,
+            fontWeight: FontWeight.w700,
+            color: kTeal,
+          ),
+        ),
+        const SizedBox(height: 14),
+        _firstRunStep(
+          '1',
+          _text('Add your first task', 'أضف مهمتك الأولى'),
+          _text('Add task', 'إضافة'),
+          _addTask,
+        ),
+        const SizedBox(height: 10),
+        _firstRunStep(
+          '2',
+          _text('Build a habit', 'ابنِ عادة'),
+          _text('Open', 'فتح'),
+          () => setState(() => _currentTab = 1),
+        ),
+        const SizedBox(height: 10),
+        _firstRunStep(
+          '3',
+          _text('Check in this evening', 'راجع يومك هذا المساء'),
+          null,
+          null,
+        ),
+      ],
+    ),
+  );
+
+  Widget _firstRunStep(
+    String n,
+    String text,
+    String? cta,
+    VoidCallback? onTap,
+  ) => Row(
+    children: [
+      Container(
+        width: 26,
+        height: 26,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: kTeal,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          n,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: kInk,
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: kWhite,
+          ),
+        ),
+      ),
+      if (cta != null)
+        TextButton(onPressed: onTap, child: Text(cta)),
+    ],
+  );
+
+  /// Masthead stat row: big bold number, uppercase micro-label, hairline.
+  Widget _mastheadStat(String value, String label, Color color) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 28,
+            height: 1.05,
+            letterSpacing: -1,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            letterSpacing: 1.4,
+            fontWeight: FontWeight.w700,
+            color: kMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1, color: kBorder),
+      ],
+    ),
+  );
 
   Future<void> _openEveningCoach(Task? tomorrowTask) async {
     final failed = _tasks
@@ -820,20 +920,16 @@ Review the day honestly and suggest one small step for tomorrow.''';
     final progress = _todayTotal == 0 ? 0.0 : _completed / _todayTotal;
     final scaffold = Scaffold(
       floatingActionButton: _currentTab == 0
-          ? FloatingActionButton.extended(
+          ? FloatingActionButton(
               heroTag: 'add_fab',
               onPressed: _addTask,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(
-                _text('Add', 'إضافة'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
+              child: const Icon(Icons.add_rounded),
             )
           : null,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: kPaper,
-          border: Border(top: BorderSide(color: kBorder)),
+          border: Border(top: BorderSide(color: kTeal, width: 6)),
         ),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
@@ -920,45 +1016,55 @@ Review the day honestly and suggest one small step for tomorrow.''';
   }) {
     final taskRows = _buildGroupedRows();
     final hasTasks = _tasks.where((t) => !t.done && !t.failed).isNotEmpty;
+    final firstRun =
+        _tasks.isEmpty &&
+        _habits.isEmpty &&
+        _prayerCounts.values.every((v) => v == 0);
     // Pre-header widgets that scroll together with the task list.
     final headerWidgets = <Widget>[
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
-        decoration: const BoxDecoration(
-          color: kPaper,
-          border: Border(bottom: BorderSide(color: kBorder)),
-        ),
-        child: Column(
+      Stack(
+        children: [
+          Positioned(
+            top: -56,
+            right: -46,
+            child: Container(
+              width: 156,
+              height: 156,
+              decoration: const BoxDecoration(
+                color: kTeal,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 76,
+            right: 42,
+            child: Transform.rotate(
+              angle: 1.9,
+              child: const Icon(
+                Icons.change_history_rounded,
+                size: 54,
+                color: kAmber,
+              ),
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
+            decoration: const BoxDecoration(
+              color: kPaper,
+              border: Border(bottom: BorderSide(color: kBorder)),
+            ),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _todayLabel,
-                      style: AppText.overline.copyWith(color: kMuted),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      _greeting,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: kMuted,
-                      ),
-                    ),
-                  ],
+                Text(
+                  shortDateLabel(DateTime.now(), _arabic).toUpperCase(),
+                  style: AppText.overline.copyWith(color: kInk),
                 ),
                 const Spacer(),
-                _HeaderIcon(
-                  tooltip: _text('Archive', 'الأرشيف'),
-                  icon: Icons.inventory_2_outlined,
-                  onTap: _openArchive,
-                ),
-                const SizedBox(width: 6),
                 _HeaderIcon(
                   tooltip: _text('Settings', 'الإعدادات'),
                   icon: Icons.settings_outlined,
@@ -968,38 +1074,73 @@ Review the day honestly and suggest one small step for tomorrow.''';
                 _MilosButton(onTap: _openMilos),
               ],
             ),
-            const SizedBox(height: 20),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _text('Today', 'اليوم'),
-                        style: AppText.display,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _text(
-                          'A fresh page, at your own pace.',
-                          'يوم جديد، على مهل.',
-                        ),
-                        style: const TextStyle(fontSize: 13, color: kMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: _HeaderRing(progress: progress),
-                ),
-              ],
+            const SizedBox(height: 16),
+            Text(
+              _text('Today', 'اليوم'),
+              style: AppText.display.copyWith(fontSize: 54),
             ),
+            const SizedBox(height: 10),
+            Text.rich(
+              TextSpan(
+                text: _text(
+                  'A small step forward is still a ',
+                  'ما زالت الخطوة الصغيرة ',
+                ),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: kInk,
+                  height: 1.4,
+                ),
+                children: [
+                  TextSpan(
+                    text: _text('good day.', 'يومًا جيدًا.'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: kTealInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 26),
+            if (firstRun)
+              _firstRunChecklist()
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _HeaderRing(progress: progress, arabic: _arabic),
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _mastheadStat(
+                          '$_todayTotal',
+                          _text('TOTAL TASKS', 'المهام الكلية'),
+                          kInk,
+                        ),
+                        _mastheadStat(
+                          '$_completed',
+                          _text('COMPLETED', 'منجزة'),
+                          kTeal,
+                        ),
+                        _mastheadStat(
+                          '$pendingToday',
+                          _text('IN PROGRESS', 'قيد التنفيذ'),
+                          kAmber,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
+      ),
+        ],
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 3, 22, 0),
@@ -1031,12 +1172,12 @@ Review the day honestly and suggest one small step for tomorrow.''';
                           Expanded(
                             child: Text(
                               _text(
-                                'MILOS v${_pendingUpdate!.version} is available → Settings',
-                                'يتوفر MILOS v${_pendingUpdate!.version} ← الإعدادات',
+                                'Milos v${_pendingUpdate!.version} is available → Settings',
+                                'يتوفر Milos v${_pendingUpdate!.version} ← الإعدادات',
                               ),
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: kOrange,
                               ),
                             ),
@@ -1053,17 +1194,20 @@ Review the day honestly and suggest one small step for tomorrow.''';
                       ),
                     ),
                   ),
+                if (!firstRun)
                 _NextUpCard(
                   task: focusTask,
                   habit: _nextHabit,
                   prayerCounts: _prayerCounts,
                   arabic: _arabic,
+                  hasHabits: _habits.isNotEmpty,
                   onTask: focusTask == null
                       ? null
                       : () => _showTaskDetails(focusTask),
                   onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
                   onHabit: _nextHabit == null ? null : _completeNextHabit,
                 ),
+                if (!firstRun) ...[
                 const SizedBox(height: 12),
                 _ProgressPanel(
                   completed: _completed,
@@ -1072,30 +1216,30 @@ Review the day honestly and suggest one small step for tomorrow.''';
                   streakCount: _streakCount,
                   weekDots: _weekDots,
                 ),
+                ],
                 const SizedBox(height: 25),
                 SectionHeader(
                   title: _text('Your tasks', 'مهامك'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      AppPill(
-                        child: Text(
-                          _tasks.isEmpty
-                              ? _text('Start fresh', 'ابدأ الآن')
-                              : _text(
-                                  '$pendingToday left',
-                                  '$pendingToday متبقية',
-                                ),
+                      if (pendingToday > 0)
+                        AppPill(
+                          child: Text(
+                            _text(
+                              '$pendingToday left',
+                              '$pendingToday متبقية',
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
+                      if (pendingToday > 0) const SizedBox(width: 10),
                       GestureDetector(
                         onTap: _openArchive,
                         child: Text(
                           _text('Archive', 'الأرشيف'),
                           style: const TextStyle(
                             fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: _muted,
                           ),
                         ),
@@ -1111,6 +1255,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
       ),
     ];
     final footerWidgets = <Widget>[
+      if (_tasks.isNotEmpty) ...[
       const SizedBox(height: 5),
       _EveningClose(
         arabic: _arabic,
@@ -1121,6 +1266,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
         tomorrowTitle: tomorrowTask?.title,
         onCoach: () => _openEveningCoach(tomorrowTask),
       ),
+      ],
       const SizedBox(height: 5),
       _GentleNote(arabic: _arabic),
       const SizedBox(height: 110),
@@ -1134,21 +1280,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
     if (!hasTasks) {
       return SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 0),
-        child: Column(
-          children: [
-            ...headerWidgets,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: _EmptyTasks(arabic: _arabic),
-                ),
-              ),
-            ),
-            ...footerWidgets,
-          ],
-        ),
+        child: Column(children: [...headerWidgets, ...footerWidgets]),
       );
     }
 
@@ -1194,6 +1326,7 @@ class _NextUpCard extends StatelessWidget {
     required this.habit,
     required this.prayerCounts,
     required this.arabic,
+    required this.hasHabits,
     this.onTask,
     this.onPrayer,
     this.onHabit,
@@ -1201,6 +1334,7 @@ class _NextUpCard extends StatelessWidget {
 
   final Task? task;
   final HabitItem? habit;
+  final bool hasHabits;
   final Map<String, int> prayerCounts;
   final bool arabic;
   final VoidCallback? onTask;
@@ -1233,7 +1367,7 @@ class _NextUpCard extends StatelessWidget {
               style: const TextStyle(
                 color: _teal,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 letterSpacing: 1.6,
               ),
             ),
@@ -1244,7 +1378,7 @@ class _NextUpCard extends StatelessWidget {
               leading: const Icon(Icons.bolt_rounded, color: kTeal),
               titleTextStyle: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: kInk,
               ),
               subtitleTextStyle: const TextStyle(
@@ -1272,14 +1406,19 @@ class _NextUpCard extends StatelessWidget {
               ),
               titleTextStyle: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: kInk,
               ),
               subtitleTextStyle: const TextStyle(
                 fontSize: 12,
                 color: kMuted,
               ),
-              title: Text(_t('Prayers still at zero', 'صلوات لم تُسجل بعد')),
+              title: Text(
+                _t(
+                  'Prayers — ${5 - pendingPrayers.length}/5 today',
+                  'الصلوات — ${5 - pendingPrayers.length}/5 اليوم',
+                ),
+              ),
               subtitle: Text(
                 pendingPrayers.isEmpty
                     ? _t('All five checked', 'تم تسجيل الصلوات الخمس')
@@ -1299,7 +1438,7 @@ class _NextUpCard extends StatelessWidget {
               leading: const Icon(Icons.eco_outlined, color: kTeal),
               titleTextStyle: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: kInk,
               ),
               subtitleTextStyle: const TextStyle(
@@ -1309,7 +1448,15 @@ class _NextUpCard extends StatelessWidget {
               title: Text(_t('Next habit', 'العادة التالية')),
               subtitle: Text(
                 habit == null
-                    ? _t('Every habit is done today', 'كل العادات منجزة اليوم')
+                    ? (hasHabits
+                          ? _t(
+                              'Every habit is done today',
+                              'كل العادات منجزة اليوم',
+                            )
+                          : _t(
+                              'No habits yet — add your first',
+                              'لا توجد عادات بعد — أضف أول عادة',
+                            ))
                     : arabic
                     ? habit!.titleAr
                     : habit!.titleEn,
@@ -1365,7 +1512,7 @@ class _ProgressPanel extends StatelessWidget {
                           ),
                     style: const TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _ink,
                     ),
                   ),
@@ -1408,7 +1555,7 @@ class _ProgressPanel extends StatelessWidget {
                       '$streakCount',
                       style: const TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: kOrange,
                       ),
                     ),
@@ -1446,7 +1593,16 @@ class _ProgressPanel extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: filled ? _teal : kTealSoft,
+                    color: filled
+                        ? _teal
+                        : i > DateTime.now().weekday - 1
+                        ? kBorder
+                        : i == DateTime.now().weekday - 1
+                        ? kPaper
+                        : kMuted.withValues(alpha: 0.25),
+                    border: !filled && i == DateTime.now().weekday - 1
+                        ? Border.all(color: kInk, width: 2)
+                        : null,
                   ),
                   child: filled
                       ? const Icon(
@@ -1462,29 +1618,24 @@ class _ProgressPanel extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 9,
                     color: _muted,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
             );
           }),
         ),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: LinearProgressIndicator(
+            value: weekDots.where((d) => d).length / 7,
+            minHeight: 8,
+            backgroundColor: kInk.withValues(alpha: 0.15),
+            valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
+          ),
+        ),
       ],
-    ),
-  );
-}
-
-class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks({required this.arabic});
-  final bool arabic;
-  @override
-  Widget build(BuildContext context) => EmptyState(
-    icon: Icons.check_circle_outline_rounded,
-    title: _localized(arabic, 'Your list is empty.', 'قائمتك فارغة.'),
-    message: _localized(
-      arabic,
-      'Tap New task to add your first one.',
-      'اضغط على «مهمة جديدة» لإضافة أول مهمة.',
     ),
   );
 }
@@ -1515,7 +1666,7 @@ class _EveningClose extends StatelessWidget {
           Text(
             t('Evening close', 'ختام اليوم'),
             style: const TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               fontSize: 15,
               color: _ink,
             ),
@@ -1534,10 +1685,10 @@ class _EveningClose extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: FilledButton.icon(
               onPressed: onCoach,
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-              label: Text(t('Review with Milos', 'راجع اليوم مع ميلوس')),
+              label: Text(t('Analyze with Milos', 'حلل يومك مع ميلوس')),
             ),
           ),
         ],
@@ -1574,36 +1725,53 @@ class _GentleNote extends StatelessWidget {
   );
 }
 
-/// Thin sage progress ring for the masthead — the mockup's signature
-/// "2 of 6 tasks" ring, quiet and shadowless.
+/// Masthead progress ring — thick teal arc on an ink track with a bold
+/// percentage and micro-label, per design/direction2-c.jpg.
 class _HeaderRing extends StatelessWidget {
-  const _HeaderRing({required this.progress});
+  const _HeaderRing({required this.progress, required this.arabic});
   final double progress;
+  final bool arabic;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 92,
-    height: 92,
+    width: 108,
+    height: 108,
     child: Stack(
       alignment: Alignment.center,
       children: [
         SizedBox(
-          width: 92,
-          height: 92,
+          width: 108,
+          height: 108,
           child: CircularProgressIndicator(
             value: progress,
-            strokeWidth: 7,
+            strokeWidth: 9,
             backgroundColor: kBorder,
             valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
           ),
         ),
-        Text(
-          '${(progress * 100).round()}%',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: kMuted,
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${(progress * 100).round()}%',
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                color: kInk,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              arabic ? 'التقدم' : 'PROGRESS',
+              style: const TextStyle(
+                fontSize: 9,
+                letterSpacing: 1.4,
+                fontWeight: FontWeight.w700,
+                color: kMuted,
+              ),
+            ),
+          ],
         ),
       ],
     ),
@@ -1673,7 +1841,7 @@ class _MilosButton extends StatelessWidget {
             'Milos',
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: kInk,
             ),
           ),
@@ -1681,4 +1849,27 @@ class _MilosButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+
+/// Closes the day-complete celebration on its own — never pops another route.
+class _CelebrationAutoClose extends StatefulWidget {
+  const _CelebrationAutoClose({required this.child});
+  final Widget child;
+
+  @override
+  State<_CelebrationAutoClose> createState() => _CelebrationAutoCloseState();
+}
+
+class _CelebrationAutoCloseState extends State<_CelebrationAutoClose> {
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

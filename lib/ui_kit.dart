@@ -100,7 +100,7 @@ class SectionHeader extends StatelessWidget {
             title.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.overline.copyWith(color: kTeal),
+            style: AppText.overline.copyWith(color: kTealInk),
           ),
         ),
         ?trailing,
@@ -172,7 +172,7 @@ class AppPill extends StatelessWidget {
     super.key,
     required this.child,
     this.background = kTealSoft,
-    this.foreground = kTeal,
+    this.foreground = kTealInk,
     this.padding = const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
   });
 
@@ -191,7 +191,7 @@ class AppPill extends StatelessWidget {
     child: DefaultTextStyle(
       style: TextStyle(
         fontSize: 11,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         letterSpacing: .6,
         color: foreground,
       ),

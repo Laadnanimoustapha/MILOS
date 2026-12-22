@@ -94,6 +94,7 @@ class _AnimatedDoneCheckboxState extends State<AnimatedDoneCheckbox>
             scale: _scaleAnim.value,
             child: GestureDetector(
               onTap: () => widget.onChanged(!isDone),
+              child: ClipRect(
               child: CustomPaint(
                 painter: _CheckboxPainter(
                   progress: _controller.value,
@@ -104,6 +105,7 @@ class _AnimatedDoneCheckboxState extends State<AnimatedDoneCheckbox>
                   borderColor: kBorder,
                 ),
                 size: const Size(28, 28),
+              ),
               ),
             ),
           );
@@ -277,7 +279,7 @@ class TaskTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -.2,
                         color: task.done ? _muted : _ink,
                         decoration: task.done
@@ -304,7 +306,7 @@ class TaskTile extends StatelessWidget {
                               '📚 ${_localized(arabic, "Skill: ", "مهارة: ")}${task.skillProgress}%',
                               style: const TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: _teal,
                               ),
                             ),
@@ -328,7 +330,7 @@ class TaskTile extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9,
                             letterSpacing: .5,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: importanceColors[task.importance]!,
                           ),
                         ),
@@ -504,7 +506,7 @@ class DateSectionHeader extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 letterSpacing: -.1,
                 color: accentColor ?? _ink,
               ),
@@ -520,7 +522,7 @@ class DateSectionHeader extends StatelessWidget {
                 '$count',
                 style: TextStyle(
                   fontSize: 10,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: accentColor ?? _teal,
                 ),
               ),
@@ -551,7 +553,7 @@ class DateSectionHeader extends StatelessWidget {
                         rolloverLabel ?? 'Move to Today',
                         style: const TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFFC36E36),
                         ),
                       ),

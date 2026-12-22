@@ -147,6 +147,58 @@ jobs:
           path: test.log
           retention-days: 7
 
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}
+
+      - name: Build backend
+        run: |
+          set +e
+          cargo build > build.log 2>&1
+          code=$?
+          grep -E "^error(\[|:)" build.log | head -40 | while IFS= read -r l; do
+            echo "::error title=Rust build::$(printf '%.1500s' "$l")"
+          done
+          if [ "$code" -ne 0 ]; then
+            grep -A8 -E "^error(\[|:)" build.log | head -160
+            tail -30 build.log
+            exit 1
+          fi
+          tail -3 build.log
+
+      - name: Run backend tests
+        run: |
+          set +e
+          cargo test > test.log 2>&1
+          code=$?
+          grep -E "^error(\[|:)|panicked at|test result: FAILED" test.log | head -40 | while IFS= read -r l; do
+            echo "::error title=Rust test::$(printf '%.1500s' "$l")"
+          done
+          if [ "$code" -ne 0 ]; then
+            grep -B4 -A10 "panicked at" test.log | head -120
+            grep -A10 "test result: FAILED" test.log | head -40
+            tail -30 test.log
+            exit 1
+          fi
+          grep "test result" test.log
+
   size:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

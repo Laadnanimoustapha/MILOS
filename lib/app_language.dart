@@ -75,7 +75,7 @@ class LanguageChoicePage extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: -.7,
                           color: kWhite,
                         ),
@@ -86,7 +86,7 @@ class LanguageChoicePage extends StatelessWidget {
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: kOnInk,
                         ),
                       ),
@@ -168,7 +168,7 @@ class _LanguageCard extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -.4,
                       color: kInk,
                     ),
@@ -244,17 +244,38 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
     }
   }
 
+  bool _serverObscured = true;
+
   Future<void> _editServerUrl() async {
     final ctrl = TextEditingController(text: _serverUrl);
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(_t('Server URL', 'رابط الخادم')),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: AuthStore.defaultServerUrl),
+        content: StatefulBuilder(
+          builder: (ctx, setSB) {
+            return TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              obscureText: _serverObscured,
+              decoration: InputDecoration(
+                hintText: AuthStore.defaultServerUrl,
+                suffixIcon: IconButton(
+                  tooltip: _serverObscured
+                      ? _t('Show', 'إظهار')
+                      : _t('Hide', 'إخفاء'),
+                  icon: Icon(
+                    _serverObscured
+                        ? Icons.visibility_rounded
+                        : Icons.visibility_off_rounded,
+                  ),
+                  onPressed: () =>
+                      setSB(() => _serverObscured = !_serverObscured),
+                ),
+              ),
+            );
+          },
         ),
         actions: [
           TextButton(
@@ -466,7 +487,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
               leading: const Icon(Icons.psychology_outlined, color: teal),
               title: Text(
                 _t("Milos's Memory", 'ذاكرة ميلوس'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
                 _t(
@@ -507,8 +528,8 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 _t(
-                  'The report is generated after this time, with up to 15 minutes of Vercel jitter. Open MILOS and use Sync now to fetch it as a new chat; retry later if delayed.',
-                  'يتم إنشاء التقرير بعد هذا الوقت مع احتمال تأخير 15 دقيقة من Vercel. افتح MILOS واستخدم «مزامنة الآن» لجلبه كمحادثة جديدة، وأعد المحاولة إذا تأخر.',
+                  'The report is generated after this time, with up to 15 minutes of delay. Open Milos and use Sync now to fetch it as a new chat; retry later if delayed.',
+                  'يتم إنشاء التقرير بعد هذا الوقت مع احتمال تأخير 15 دقيقة. افتح ميلوس واستخدم «مزامنة الآن» لجلبه كمحادثة جديدة، وأعد المحاولة إذا تأخر.',
                 ),
                 style: const TextStyle(fontSize: 12, color: muted),
               ),
@@ -524,7 +545,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                     _t('App Update', 'تحديث التطبيق'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
                       color: muted,
                     ),
@@ -578,7 +599,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                             style: const TextStyle(
                               fontSize: 13,
                               color: teal,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -601,7 +622,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                               '${_t("New version available", "إصدار جديد متاح")}: v${_updateInfo!.version}',
                               style: const TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 color: kOrange,
                               ),
                             ),
@@ -642,7 +663,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                                       _t('Download APK', 'تنزيل APK'),
                                       style: const TextStyle(
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w700,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -669,7 +690,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                     _t('Account & Backup', 'الحساب والنسخ الاحتياطي'),
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 1.1,
                       color: muted,
                     ),
@@ -686,7 +707,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         _email!,
                         style: const TextStyle(
                           fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: ink,
                         ),
                       ),
@@ -756,7 +777,7 @@ class _LanguageSettingsPageState extends State<LanguageSettingsPage> {
                         _t('Clear my data', 'مسح بياناتي'),
                         style: const TextStyle(
                           color: kDanger,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(

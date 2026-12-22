@@ -177,12 +177,11 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
         onBack: () => setState(() => _category = TaskCategory.regular),
       );
     }
-    return FractionallySizedBox(
-      heightFactor: _showMore ? .92 : .58,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: FractionallySizedBox(
+        heightFactor: keyboard > 0 ? 1.0 : (_showMore ? .92 : .58),
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -212,7 +211,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                         _text('Capture it now', 'دوّنها الآن'),
                         style: TextStyle(
                           fontSize: 23,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           color: _ink,
                         ),
                       ),
@@ -283,7 +282,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                         ),
                         if (_showMore) ...[
                           const SizedBox(height: 12),
-                          _FormLabel(_text('PRIORITY', 'الأولوية')),
+                          _FormLabel(_text('Priority', 'الأولوية')),
                           const SizedBox(height: 8),
                           Container(
                             width: double.infinity,
@@ -318,12 +317,12 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                                   TaskImportance.normal =>
                                                     _text('Normal', 'عادية'),
                                                   TaskImportance.necessary =>
-                                                    _text('Necessary', 'مهمة'),
+                                                    _text('Important', 'مهمة'),
                                                   TaskImportance
                                                       .superNecessary =>
                                                     _text(
-                                                      'Super\nnecessary',
-                                                      'مهمة جداً',
+                                                      'High',
+                                                      'عالية',
                                                     ),
                                                 },
                                                 maxLines: 2,
@@ -331,7 +330,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                                                 textAlign: TextAlign.center,
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontWeight: FontWeight.w700,
                                                   color: _importance == priority
                                                       ? _teal
                                                       : _muted,
@@ -349,7 +348,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           if (_importance == TaskImportance.superNecessary &&
                               _scheduleMode == TaskScheduleMode.range) ...[
                             const SizedBox(height: 14),
-                            _FormLabel(_text('REMIND ME EVERY', 'ذكّرني كل')),
+                            _FormLabel(_text('Remind me every', 'ذكّرني كل')),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 7,
@@ -377,7 +376,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             ),
                           ],
                           const SizedBox(height: 20),
-                          _FormLabel(_text('DATE', 'التاريخ')),
+                          _FormLabel(_text('Date', 'التاريخ')),
                           const SizedBox(height: 7),
                           _PickerButton(
                             icon: Icons.calendar_today_rounded,
@@ -385,7 +384,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             onTap: _pickDate,
                           ),
                           const SizedBox(height: 18),
-                          _FormLabel(_text('REMINDER TYPE', 'نوع التذكير')),
+                          _FormLabel(_text('Reminder type', 'نوع التذكير')),
                           const SizedBox(height: 7),
                           _ChoiceRow<TaskScheduleMode>(
                             values: TaskScheduleMode.values,
@@ -402,7 +401,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                             }),
                           ),
                           const SizedBox(height: 18),
-                          _FormLabel(_text('REPEAT', 'التكرار')),
+                          _FormLabel(_text('Repeat', 'التكرار')),
                           const SizedBox(height: 7),
                           DropdownButtonFormField<TaskRepeat>(
                             initialValue: _repeat,
@@ -501,8 +500,8 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           const SizedBox(height: 18),
                           _FormLabel(
                             _scheduleMode == TaskScheduleMode.fixed
-                                ? _text('REMIND ME AT', 'ذكّرني عند')
-                                : _text('REMINDER WINDOW', 'فترة التذكير'),
+                                ? _text('Remind me at', 'ذكّرني عند')
+                                : _text('Reminder window', 'فترة التذكير'),
                           ),
                           const SizedBox(height: 7),
                           if (_scheduleMode == TaskScheduleMode.range)
@@ -585,17 +584,16 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                   child: SizedBox(
                     width: double.infinity,
                     height: 52,
-                    child: FilledButton.icon(
+                    child: FilledButton(
                       onPressed: _save,
-                      icon: const Icon(Icons.add_rounded),
-                      label: Text(_text('Save task', 'حفظ المهمة')),
                       style: FilledButton.styleFrom(
                         backgroundColor: _teal,
-                        foregroundColor: Colors.white,
+                        foregroundColor: kInk,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
+                      child: Text(_text('Save task', 'حفظ المهمة')),
                     ),
                   ),
                 ),
@@ -665,7 +663,7 @@ class _ChoiceRow<T> extends StatelessWidget {
                       labels[index],
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: selected == values[index] ? _teal : _muted,
                       ),
                     ),
@@ -689,7 +687,7 @@ class _FormLabel extends StatelessWidget {
     style: const TextStyle(
       fontSize: 10,
       letterSpacing: 1.1,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w700,
       color: _muted,
     ),
   );
@@ -731,7 +729,7 @@ class _PickerButton extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 9,
                         letterSpacing: .8,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: _muted,
                       ),
                     ),
@@ -741,7 +739,7 @@ class _PickerButton extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: _ink,
                     ),
                   ),

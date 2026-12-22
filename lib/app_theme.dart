@@ -3,41 +3,48 @@ import 'package:flutter/services.dart';
 
 import 'task.dart';
 
-// ─── Shared palette & localization helpers (used across all pages) ───────────
+// ─── Bold-editorial palette (see designe.md) ─────────────────────────────────
 
-// NIMOS calm-paper palette. The ONE decorative accent is sage; everything else
-// is paper, ink and gray. See designe.md for the full specification.
-const kTeal = Color(0xFF7FA695); // sage accent (kept name: referenced everywhere)
-const kInk = Color(0xFF3B403A); // primary text / dark surfaces (warm)
-const kMuted = Color(0xFF8C918A); // secondary text (warm gray)
-const kPaper = Color(0xFFF7F6F1); // warm canvas
-const kDanger = Color(0xFFE74C3C);
-const kOrange = Color(0xFFC36E36);
-
-// Extended design tokens — single source of truth for the whole UI.
+const kPaper = Color(0xFFF5F2E9); // warm cream canvas
+const kInk = Color(0xFF141414); // near-black: headlines, panels, text
+const kCard = Color(0xFF1E1E1E); // cards inside ink panels
+const kTeal = Color(0xFF18BFAE); // THE accent
+const kTealDeep = Color(0xFF0E3B37); // dark teal pill backgrounds
+const kTealPressed = Color(0xFF12A496);
+const kTealInk = Color(0xFF0A6B60); // accessible teal for TEXT on cream
+const kTealSoft = Color(0xFFD9F5F2); // light teal tint on cream
+const kAmber = Color(0xFFE8951E); // the spark
+const kAmberDeep = Color(0xFF4A3410); // dark amber pill backgrounds
+const kMuted = Color(0xFF5E5A52); // warm gray on cream (AA contrast)
+const kOnDark = Color(0xFFA8A8A8); // muted text on ink
 const kWhite = Color(0xFFFFFFFF);
-const kBorder = Color(0xFFE4E3DC); // warm hairline — the primary separator
-const kTealSoft = Color(0xFFEAF1ED); // sage tint (badges, checked states)
-const kTealPressed = Color(0xFF6B9181);
-const kDangerSoft = Color(0xFFFDECEA);
-const kAmberSoft = Color(0xFFFFF4EC);
-const kSky = Color(0xFFA3DAF5); // supportive accent, small markers only
+const kBorder = Color(0xFFE2DDD0); // cream hairline
+const kDanger = Color(0xFFE74C3C);
+const kDangerDeep = Color(0xFF4A1713);
+const kDangerSoft = Color(0xFFFBE3E0); // tint on cream
 
-/// Light text on warm-dark surfaces.
-const kOnInk = Color(0xFFB9BEB6);
+// Legacy aliases — restored screens still reference the old token names.
+const kOrange = kAmber; // was a separate orange; amber is the spark now
+const kSky = kAmber; // secondary accent collapsed into amber
+const kOnInk = kOnDark; // muted text on ink surfaces
+const kOnInkSoft = Color(0x1FFFFFFF); // faint overlay on dark surfaces
+const kAmberSoft = Color(0xFFFDEBCB); // amber tint on cream
 
-/// Faint white overlay for controls resting on dark surfaces.
-const kOnInkSoft = Color(0x1FFFFFFF);
+// ─── Shared helpers used across pages ────────────────────────────────────────
 
 String localized(bool arabic, String english, String arabicText) =>
     arabic ? arabicText : english;
+
+/// "1 day" / "3 days" — proper English plural, simple Arabic plural.
+String daysLabel(int n, bool arabic) => arabic
+    ? '$n ${n == 1 ? 'يوم' : 'أيام'}'
+    : '$n ${n == 1 ? 'day' : 'days'}';
 
 bool isSameDate(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
 // ─── Spacing, radius & typography tokens ─────────────────────────────────────
 
-/// 4-point spacing scale. Calm layouts are generous: prefer the larger steps.
 abstract final class Gap {
   static const double xs = 4;
   static const double sm = 8;
@@ -48,74 +55,66 @@ abstract final class Gap {
   static const double xxxl = 32;
 }
 
-/// Corner radius scale — deliberately SMALL (hairline aesthetic, no pills
-/// except genuine capsules).
 abstract final class AppRadius {
-  static const double sm = 6;
-  static const double md = 10;
-  static const double lg = 14;
-  static const double xl = 18;
-  static const double sheet = 24;
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 20;
+  static const double xl = 28;
+  static const double sheet = 32;
   static const double pill = 999;
 }
 
-/// Typography scale — light weights, wide tracking on labels. System sans
-/// only, no bundled fonts.
 abstract final class AppText {
   static const display = TextStyle(
-    fontSize: 40,
-    height: 1.1,
+    fontSize: 46,
+    height: 1.0,
+    letterSpacing: -1.5,
+    fontWeight: FontWeight.w800,
+    color: kInk,
+  );
+  static const stat = TextStyle(
+    fontSize: 34,
+    height: 1.05,
     letterSpacing: -1,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w800,
+    color: kInk,
+  );
+  static const headline = TextStyle(
+    fontSize: 22,
+    height: 1.15,
+    letterSpacing: -.4,
+    fontWeight: FontWeight.w800,
+    color: kInk,
+  );
+  static const pageTitle = headline; // legacy alias
+  static const overline = TextStyle(
+    fontSize: 12,
+    letterSpacing: 1.6,
+    fontWeight: FontWeight.w700,
     color: kMuted,
   );
-  static const pageTitle = TextStyle(
-    fontSize: 24,
-    height: 1.2,
-    letterSpacing: -.3,
+  static const body = TextStyle(
+    fontSize: 15,
+    height: 1.45,
     fontWeight: FontWeight.w500,
     color: kInk,
   );
-  static const section = TextStyle(
-    fontSize: 15,
-    letterSpacing: .1,
-    fontWeight: FontWeight.w600,
-    color: kInk,
+  static const caption = TextStyle(
+    fontSize: 13,
+    height: 1.4,
+    fontWeight: FontWeight.w500,
+    color: kMuted,
   );
-  static const body = TextStyle(fontSize: 15, height: 1.5, color: kInk);
-  static const caption = TextStyle(fontSize: 13, height: 1.45, color: kMuted);
   static const label = TextStyle(
     fontSize: 11,
     letterSpacing: 1.2,
-    fontWeight: FontWeight.w600,
-    color: kMuted,
-  );
-  static const overline = TextStyle(
-    fontSize: 11,
-    letterSpacing: 2,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w700,
     color: kMuted,
   );
 }
 
-/// Depth tokens — content is flat; these remain only for transient overlays
-/// (dialogs, snackbars, temporary cards during the progressive rebuild).
-const kShadowSoft = BoxShadow(
-  color: Color(0x0A253533),
-  blurRadius: 12,
-  offset: Offset(0, 3),
-);
-
-const kShadowStrong = BoxShadow(
-  color: Color(0x14253533),
-  blurRadius: 18,
-  offset: Offset(0, 6),
-);
-
 // ─── App theme ───────────────────────────────────────────────────────────────
 
-/// The one `ThemeData` behind every screen — NIMOS calm-paper language:
-/// flat surfaces, hairlines, sage accent, quiet buttons, light inputs.
 abstract final class MilosTheme {
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
@@ -123,15 +122,15 @@ abstract final class MilosTheme {
       brightness: Brightness.light,
     ).copyWith(
       primary: kTeal,
-      onPrimary: kWhite,
-      secondary: kSky,
+      onPrimary: kInk,
+      secondary: kAmber,
       surface: kPaper,
       onSurface: kInk,
       surfaceContainerHighest: kWhite,
       error: kDanger,
     );
 
-    OutlineInputBorder outline(Color color, {double width = 1.2}) =>
+    OutlineInputBorder outline(Color color, {double width = 1.4}) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: color, width: width),
@@ -153,9 +152,9 @@ abstract final class MilosTheme {
         systemOverlayStyle: SystemUiOverlayStyle.dark,
         iconTheme: const IconThemeData(color: kInk),
         titleTextStyle: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: .2,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.3,
           color: kInk,
         ),
       ),
@@ -164,28 +163,29 @@ abstract final class MilosTheme {
         backgroundColor: kPaper,
         surfaceTintColor: Colors.transparent,
         indicatorColor: Colors.transparent,
-        height: 64,
+        height: 66,
         elevation: 0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? kTeal : kMuted,
-            size: 22,
+            color: states.contains(WidgetState.selected) ? kInk : kMuted,
+            size: 23,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
-            fontSize: 10,
-            letterSpacing: 1.4,
-            fontWeight: FontWeight.w600,
-            color: states.contains(WidgetState.selected) ? kTeal : kMuted,
+            fontSize: 11,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w800
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected) ? kInk : kMuted,
           ),
         ),
       ),
 
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: kTeal,
-        foregroundColor: kWhite,
+        foregroundColor: kInk, // black plus on teal — the signature combo
         elevation: 0,
         focusElevation: 0,
         highlightElevation: 0,
@@ -195,15 +195,15 @@ abstract final class MilosTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: kTeal,
-          foregroundColor: kWhite,
-          disabledBackgroundColor: const Color(0xFFD8DEDA),
-          disabledForegroundColor: kWhite,
+          foregroundColor: kInk,
+          disabledBackgroundColor: const Color(0xFFCFCCC3),
+          disabledForegroundColor: kMuted,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
           textStyle: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .3,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .2,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -212,10 +212,10 @@ abstract final class MilosTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: kTeal,
+          foregroundColor: kTealInk,
           textStyle: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w800,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -225,11 +225,11 @@ abstract final class MilosTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: kInk,
-          side: const BorderSide(color: kBorder, width: 1.2),
+          side: const BorderSide(color: kInk, width: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: const TextStyle(
             fontSize: 14,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w700,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -237,7 +237,7 @@ abstract final class MilosTheme {
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: kMuted),
+        style: IconButton.styleFrom(foregroundColor: kInk),
       ),
 
       cardTheme: const CardThemeData(
@@ -253,28 +253,29 @@ abstract final class MilosTheme {
       ),
 
       dialogTheme: const DialogThemeData(
-        backgroundColor: kWhite,
+        backgroundColor: kPaper,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.xl)),
-          side: BorderSide(color: kBorder),
+          side: BorderSide(color: kInk, width: 1.5),
         ),
         titleTextStyle: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-          letterSpacing: .1,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.3,
           color: kInk,
         ),
         contentTextStyle: TextStyle(
           fontSize: 14,
           height: 1.5,
+          fontWeight: FontWeight.w500,
           color: kMuted,
         ),
       ),
 
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: kWhite,
+        backgroundColor: kPaper,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         clipBehavior: Clip.antiAlias,
@@ -295,17 +296,17 @@ abstract final class MilosTheme {
         labelStyle: const TextStyle(fontSize: 14, color: kMuted),
         floatingLabelStyle: const TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: kTeal,
+          fontWeight: FontWeight.w800,
+          color: kTealPressed,
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 15,
         ),
         enabledBorder: outline(kBorder),
-        focusedBorder: outline(kTeal, width: 1.4),
+        focusedBorder: outline(kInk, width: 1.6),
         errorBorder: outline(kDanger),
-        focusedErrorBorder: outline(kDanger, width: 1.4),
+        focusedErrorBorder: outline(kDanger, width: 1.6),
         border: outline(kBorder),
       ),
 
@@ -313,7 +314,7 @@ abstract final class MilosTheme {
         backgroundColor: kInk,
         contentTextStyle: const TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w700,
           color: kWhite,
         ),
         behavior: SnackBarBehavior.floating,
@@ -329,9 +330,9 @@ abstract final class MilosTheme {
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: kTeal),
       textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: kTeal,
-        selectionHandleColor: kTeal,
-        selectionColor: Color(0xFFDCE9E3),
+        cursorColor: kTealPressed,
+        selectionHandleColor: kTealPressed,
+        selectionColor: Color(0xFFBFEFEA),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
@@ -339,17 +340,17 @@ abstract final class MilosTheme {
               ? kTeal
               : kWhite,
         ),
-        checkColor: const WidgetStatePropertyAll(kWhite),
-        side: const BorderSide(color: kBorder, width: 1.5),
+        checkColor: const WidgetStatePropertyAll(kInk),
+        side: const BorderSide(color: kInk, width: 1.5),
         shape: const CircleBorder(),
       ),
       switchTheme: SwitchThemeData(
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? kTeal
-              : const Color(0xFFD9D8D2),
+              : const Color(0xFFB5AFA1),
         ),
-        thumbColor: const WidgetStatePropertyAll(kWhite),
+        thumbColor: const WidgetStatePropertyAll(kInk),
       ),
       popupMenuTheme: const PopupMenuThemeData(
         color: kWhite,
@@ -357,24 +358,28 @@ abstract final class MilosTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)),
-          side: BorderSide(color: kBorder),
+          side: BorderSide(color: kInk, width: 1.5),
         ),
-        textStyle: TextStyle(fontSize: 14, color: kInk),
+        textStyle: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: kInk,
+        ),
       ),
       timePickerTheme: const TimePickerThemeData(
-        backgroundColor: kWhite,
+        backgroundColor: kPaper,
         hourMinuteColor: kTealSoft,
         dayPeriodColor: kTealSoft,
         dialBackgroundColor: kTealSoft,
-        dialHandColor: kTeal,
+        dialHandColor: kTealPressed,
         dialTextColor: kInk,
-        entryModeIconColor: kTeal,
+        entryModeIconColor: kTealPressed,
       ),
     );
   }
 }
 
-// ─── Single source of truth for date name tables (was duplicated 3×) ─────────
+// ─── Date name tables & labels (shared) ──────────────────────────────────────
 
 const weekdaysLongEn = [
   'MONDAY',
@@ -438,17 +443,17 @@ const monthsAr = [
   'دجنبر',
 ];
 
-/// Long header label, e.g. "MONDAY, NOVEMBER 30" / "الاثنين، 30 نونبر".
+/// "MONDAY, APRIL 28" / "الاثنين، 28 أبريل"
 String longDateLabel(DateTime date, bool arabic) => arabic
     ? '${weekdaysAr[date.weekday - 1]}، ${date.day} ${monthsAr[date.month - 1]}'
     : '${weekdaysLongEn[date.weekday - 1]}, ${monthsLongEn[date.month - 1]} ${date.day}';
 
-/// Short section label, e.g. "Mon, Jan 5" / "الاثنين، 5 يناير".
+/// "Mon, Apr 28" / "الاثنين، 28 أبريل"
 String shortDateLabel(DateTime date, bool arabic) => arabic
     ? '${weekdaysAr[date.weekday - 1]}، ${date.day} ${monthsAr[date.month - 1]}'
     : '${weekdaysShortEn[date.weekday - 1]}, ${monthsShortEn[date.month - 1]} ${date.day}';
 
-/// Picker-style medium date label used in forms and task tiles.
+/// Picker-style medium date label used in forms.
 String dateLabel(BuildContext context, DateTime date, bool arabic) {
   if (!arabic) return MaterialLocalizations.of(context).formatMediumDate(date);
   return '${date.day} ${monthsAr[date.month - 1]} ${date.year}';
@@ -458,12 +463,12 @@ String dateLabel(BuildContext context, DateTime date, bool arabic) {
 
 const importanceLabels = {
   TaskImportance.normal: 'NORMAL',
-  TaskImportance.necessary: 'NECESSARY',
-  TaskImportance.superNecessary: 'SUPER NECESSARY',
+  TaskImportance.necessary: 'IMPORTANT',
+  TaskImportance.superNecessary: 'HIGH',
 };
 const importanceColors = {
   TaskImportance.normal: kTeal,
   TaskImportance.necessary: Color(0xFF3988A0),
-  TaskImportance.superNecessary: kOrange,
+  TaskImportance.superNecessary: kAmber,
 };
 const superReminderIntervals = [5, 10, 15, 30, 60];

@@ -442,6 +442,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/ai/models", get(get_ai_models))
         .route("/api/ai/chat", post(ai_chat))
         .route("/api/ai/chat/stream", post(ai_chat_stream))
+        .route("/api/mcp", post(mcp_endpoint).get(mcp_probe))
         .layer(CorsLayer::permissive())
         .with_state(state);
 
@@ -2589,6 +2590,1215 @@ mod tests {
         assert!(!report.contains("Missed (2)"));
         assert!(report.contains("Daily habits: 1/2"));
         assert!(report.contains("Prayers recorded: 2"));
-        assert!(report.contains("Streak resets today: 1"));
+        assert!(report.contains("Streak resets: 1"));
+    }
+}
+
+// ─── MCP (Model Context Protocol) endpoint ────────────────────────────────────
+// Streamable-HTTP MCP server on POST /api/mcp: clients send JSON-RPC messages
+// and receive JSON responses. This server does not offer a server-initiated
+// SSE stream; GET returns 405, which the spec allows (clients then stay
+// POST-only). Auth is the same Bearer JWT as the rest of the API.
+
+use time::format_description::well_known::Rfc3339;
+use time::{Duration, OffsetDateTime};
+
+const MCP_VERSION: &str = "2025-06-18";
+
+fn mcp_now() -> String {
+    let raw = OffsetDateTime::now_utc()
+        .format(&Rfc3339)
+        .unwrap_or_default();
+    // Normalize UTC offsets to the app's Dart `toUtc().toIso8601String()` shape.
+    if let Some(stripped) = raw.strip_suffix("+00:00") {
+        format!("{stripped}Z")
+    } else {
+        raw
+    }
+}
+
+fn mcp_parse_ts(s: &str) -> Option<OffsetDateTime> {
+    OffsetDateTime::parse(s, &Rfc3339).ok()
+}
+
+/// First10 chars of an RFC3339 timestamp = "YYYY-MM-DD" (UTC as stored).
+fn mcp_day_key(ts: &str) -> String {
+    ts.chars().take(10).collect()
+}
+
+fn mcp_today_key() -> String {
+    mcp_day_key(&mcp_now())
+}
+
+fn rpc_ok(id: Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+fn rpc_err(id: Value, code: i64, message: impl std::fmt::Display) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message.to_string() }
+    })
+}
+
+/// GET probe: we are POST-only (no server-initiated SSE stream).
+async fn mcp_probe() -> StatusCode {
+    StatusCode::METHOD_NOT_ALLOWED
+}
+
+async fn mcp_endpoint(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(payload): Json<Value>,
+) -> Response {
+    match payload {
+        Value::Array(items) => {
+            let mut out = Vec::new();
+            for item in items {
+                if let Some(resp) = mcp_process(&state, &auth, item).await {
+                    out.push(resp);
+                }
+            }
+            if out.is_empty() {
+                StatusCode::ACCEPTED.into_response()
+            } else {
+                Json(Value::Array(out)).into_response()
+            }
+        }
+        other => match mcp_process(&state, &auth, other).await {
+            Some(resp) => Json(resp).into_response(),
+            None => StatusCode::ACCEPTED.into_response(),
+        },
+    }
+}
+
+async fn mcp_process(state: &AppState, auth: &AuthUser, msg: Value) -> Option<Value> {
+    let obj = match msg.as_object() {
+        Some(o) => o,
+        None => return Some(rpc_err(Value::Null, -32600, "Invalid Request")),
+    };
+    // No id → notification: accepted, no reply.
+    let id = obj.get("id")?.clone();
+    let method = obj.get("method").and_then(|m| m.as_str()).unwrap_or("");
+    let params = obj.get("params").cloned().unwrap_or_else(|| json!({}));
+
+    match method {
+        "initialize" => {
+            let client_ver = params
+                .get("protocolVersion")
+                .and_then(|v| v.as_str())
+                .unwrap_or(MCP_VERSION);
+            Some(rpc_ok(
+                id,
+                json!({
+                    "protocolVersion": client_ver,
+                    "capabilities": { "tools": { "listChanged": false } },
+                    "serverInfo": {
+                        "name": "milos",
+                        "version": env!("CARGO_PKG_VERSION")
+                    },
+                    "instructions": "MILOS personal task & skill manager. Start with milos_today. \
+                        Tasks and skills share one id space (skills are tasks with category=learning). \
+                        Timestamps are UTC; dates use YYYY-MM-DD. Importance: normal | important | high."
+                }),
+            ))
+        }
+        "ping" => Some(rpc_ok(id, json!({}))),
+        "tools/list" => Some(rpc_ok(id, json!({ "tools": mcp_tools() }))),
+        "tools/call" => {
+            let name = params
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let args = params
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            if !mcp_tool_names().contains(&name.as_str()) {
+                return Some(rpc_err(id, -32602, format!("Unknown tool: {name}")));
+            }
+            match mcp_call(state, auth, &name, &args).await {
+                Ok(text) => Some(rpc_ok(
+                    id,
+                    json!({
+                        "content": [{ "type": "text", "text": text }],
+                        "isError": false
+                    }),
+                )),
+                Err(message) => Some(rpc_ok(
+                    id,
+                    json!({
+                        "content": [{ "type": "text", "text": message }],
+                        "isError": true
+                    }),
+                )),
+            }
+        }
+        other => Some(rpc_err(id, -32601, format!("Method not found: {other}"))),
+    }
+}
+
+// ─── MCP data helpers ─────────────────────────────────────────────────────────
+
+async fn mcp_load(state: &AppState, user_id: &str) -> Result<BackupDoc, String> {
+    let db = require_db(state).map_err(|e| e.1)?;
+    let backups: Collection<BackupDoc> = db.collection("user_backups");
+    match backups
+        .find_one(doc! { "_id": user_id })
+        .await
+        .map_err(|e| format!("Database error: {e}"))?
+    {
+        Some(backup) => Ok(backup),
+        None => Ok(BackupDoc {
+            user_id: user_id.to_string(),
+            tasks: Vec::new(),
+            progress: json!({}),
+            deleted_tasks: HashMap::new(),
+            updated_at: None,
+        }),
+    }
+}
+
+async fn mcp_save(state: &AppState, backup: &BackupDoc) -> Result<(), String> {
+    let db = require_db(state).map_err(|e| e.1)?;
+    let backups: Collection<BackupDoc> = db.collection("user_backups");
+    let tasks_bson =
+        mongodb::bson::to_bson(&backup.tasks).map_err(|e| format!("Encode error: {e}"))?;
+    let deletions_bson = mongodb::bson::to_bson(&backup.deleted_tasks)
+        .map_err(|e| format!("Encode error: {e}"))?;
+    backups
+        .update_one(
+            doc! { "_id": &backup.user_id },
+            doc! {
+                "$set": {
+                    "tasks": tasks_bson,
+                    "deleted_tasks": deletions_bson,
+                    "updated_at": BsonDateTime::now(),
+                }
+            },
+        )
+        .upsert(true)
+        .await
+        .map_err(|e| format!("Database error: {e}"))?;
+    Ok(())
+}
+
+/// Mirrors the app's `reconcileTasks`: a task is hidden when a tombstone exists
+/// whose deletion time is not before the task's updatedAt.
+fn mcp_visible(backup: &BackupDoc) -> Vec<Value> {
+    backup
+        .tasks
+        .iter()
+        .filter(|task| {
+            let id = match task.get("id").and_then(|v| v.as_i64()) {
+                Some(i) => i,
+                None => return false,
+            };
+            let deleted_at = match backup.deleted_tasks.get(&id.to_string()) {
+                Some(s) => s.clone(),
+                None => return true,
+            };
+            let del = match mcp_parse_ts(&deleted_at) {
+                Some(d) => d,
+                None => return true, // unparseable tombstone → keep (app treats as null)
+            };
+            match task
+                .get("updatedAt")
+                .and_then(|v| v.as_str())
+                .and_then(|s| mcp_parse_ts(s))
+            {
+                None => false, // tombstoned and no valid updatedAt → drop
+                Some(updated) => updated > del,
+            }
+        })
+        .cloned()
+        .collect()
+}
+
+fn mcp_arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args.get(key).and_then(|v| v.as_str())
+}
+
+fn mcp_arg_i64(args: &Value, key: &str) -> Option<i64> {
+    args.get(key).and_then(|v| v.as_i64())
+}
+
+fn mcp_arg_bool(args: &Value, key: &str) -> Option<bool> {
+    args.get(key).and_then(|v| v.as_bool())
+}
+
+fn mcp_limit(args: &Value, default: i64) -> usize {
+    mcp_arg_i64(args, "limit")
+        .unwrap_or(default)
+        .clamp(1, 200) as usize
+}
+
+fn mcp_importance(raw: Option<&str>) -> Result<String, String> {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("normal") => Ok("normal".into()),
+        Some("important") | Some("necessary") => Ok("necessary".into()),
+        Some("high") | Some("supernecessary") | Some("super necessary")
+        | Some("super_necessary") => Ok("superNecessary".into()),
+        Some(other) => Err(format!(
+            "invalid importance '{other}' — use normal | important | high"
+        )),
+    }
+}
+
+fn mcp_repeat(raw: Option<&str>) -> Result<String, String> {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        None => Ok("none".into()),
+        Some(v @ ("none" | "daily" | "weekly" | "monthly" | "custom")) => Ok(v.into()),
+        Some(other) => Err(format!(
+            "invalid repeat '{other}' — use none | daily | weekly | monthly | custom"
+        )),
+    }
+}
+
+fn mcp_category(raw: Option<&str>) -> Result<String, String> {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        None => Ok("regular".into()),
+        Some("regular") => Ok("regular".into()),
+        Some("learning") | Some("skill") => Ok("learning".into()),
+        Some(other) => Err(format!(
+            "invalid category '{other}' — use regular | learning"
+        )),
+    }
+}
+
+fn mcp_skill_steps(raw: &Value) -> Result<Vec<Value>, String> {
+    let arr = raw
+        .as_array()
+        .ok_or_else(|| "skill_steps must be an array".to_string())?;
+    let mut out = Vec::new();
+    for item in arr {
+        let title = item
+            .get("title")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| "each skill step needs a non-empty title".to_string())?
+            .to_string();
+        let date = item
+            .get("date")
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+            .unwrap_or_else(mcp_now);
+        let done = item
+            .get("done")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        out.push(json!({ "title": title, "date": date, "done": done }));
+    }
+    if out.len() > 200 {
+        return Err("skill_steps limited to 200 entries".into());
+    }
+    Ok(out)
+}
+
+/// Progress percent mirroring the app: round(done / total * 100),0 when empty.
+fn mcp_skill_percent(steps: &[Value]) -> i64 {
+    if steps.is_empty() {
+        return 0;
+    }
+    let done = steps
+        .iter()
+        .filter(|s| s.get("done").and_then(|v| v.as_bool()).unwrap_or(false))
+        .count();
+    ((done as f64 / steps.len() as f64) * 100.0).round() as i64
+}
+
+fn mcp_next_id(tasks: &[Value]) -> i64 {
+    tasks
+        .iter()
+        .filter_map(|t| t.get("id").and_then(|v| v.as_i64()))
+        .max()
+        .unwrap_or(0)
+        + 1
+}
+
+fn mcp_rewind_at(day: &str) -> bool {
+    // day key < today key (both "YYYY-MM-DD", lexicographic = chronological)
+    day < mcp_today_key().as_str()
+}
+
+/// Shared list filter for tasks / archive / skills.
+fn mcp_apply_filters(
+    tasks: Vec<Value>,
+    status: &str,
+    day: Option<&str>,
+    category: Option<&str>,
+) -> Vec<Value> {
+    tasks
+        .into_iter()
+        .filter(|t| {
+            let done = t.get("done").and_then(|v| v.as_bool()).unwrap_or(false);
+            let failed = t
+                .get("failed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let ok_status = match status {
+                "all" => true,
+                "pending" => !done && !failed,
+                "done" => done,
+                "failed" => failed,
+                "overdue" => {
+                    if done || failed {
+                        false
+                    } else {
+                        t.get("remindAt")
+                            .and_then(|v| v.as_str())
+                            .map(mcp_day_key)
+                            .map(|d| mcp_rewind_at(&d))
+                            .unwrap_or(false)
+                    }
+                }
+                _ => true,
+            };
+            if !ok_status {
+                return false;
+            }
+            if let Some(d) = day {
+                let task_day = t.get("remindAt").and_then(|v| v.as_str()).map(mcp_day_key);
+                if task_day.as_deref() != Some(d) {
+                    return false;
+                }
+            }
+            if let Some(c) = category {
+                let task_cat = t
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("regular");
+                if task_cat != c {
+                    return false;
+                }
+            }
+            true
+        })
+        .collect()
+}
+
+fn mcp_sort_by_remind(tasks: &mut [Value], descending: bool) {
+    tasks.sort_by(|a, b| {
+        let ka = a.get("remindAt").and_then(|v| v.as_str()).unwrap_or("");
+        let kb = b.get("remindAt").and_then(|v| v.as_str()).unwrap_or("");
+        if descending {
+            kb.cmp(ka)
+        } else {
+            ka.cmp(kb)
+        }
+    });
+}
+
+fn mcp_day_counts(tasks: &[Value], day: &str) -> Value {
+    let mut pending = 0;
+    let mut done = 0;
+    let mut failed = 0;
+    for t in tasks {
+        let t_day = t.get("remindAt").and_then(|v| v.as_str()).map(mcp_day_key);
+        if t_day.as_deref() != Some(day) {
+            continue;
+        }
+        let is_done = t.get("done").and_then(|v| v.as_bool()).unwrap_or(false);
+        let is_failed = t
+            .get("failed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        if is_done {
+            done += 1;
+        } else if is_failed {
+            failed += 1;
+        } else {
+            pending += 1;
+        }
+    }
+    json!({ "pending": pending, "done": done, "failed": failed })
+}
+
+// ─── MCP tool implementations ─────────────────────────────────────────────────
+
+async fn mcp_call(
+    state: &AppState,
+    auth: &AuthUser,
+    name: &str,
+    args: &Value,
+) -> Result<String, String> {
+    match name {
+        "milos_today" => mcp_today(state, auth, args).await,
+        "milos_list_tasks" => mcp_list_tasks(state, auth, args).await,
+        "milos_list_archive" => mcp_list_archive(state, auth, args).await,
+        "milos_list_skills" => mcp_list_skills(state, auth, args).await,
+        "milos_get_progress" => mcp_get_progress(state, auth).await,
+        "milos_create_task" => mcp_create_task(state, auth, args).await,
+        "milos_update_task" => mcp_update_task(state, auth, args).await,
+        "milos_complete_task" => mcp_complete_task(state, auth, args).await,
+        "milos_delete_task" => mcp_delete_task(state, auth, args).await,
+        other => Err(format!("Unknown tool: {other}")),
+    }
+}
+
+async fn mcp_today(state: &AppState, auth: &AuthUser, args: &Value) -> Result<String, String> {
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let visible = mcp_visible(&backup);
+    let day = mcp_arg_str(args, "date")
+        .map(str::to_string)
+        .unwrap_or_else(mcp_today_key);
+    let mut pending: Vec<Value> = mcp_apply_filters(visible.clone(), "pending", Some(&day), None);
+    mcp_sort_by_remind(&mut pending, false);
+    let counts = mcp_day_counts(&visible, &day);
+    Ok(json!({
+        "date": day,
+        "counts": counts,
+        "tasks": pending,
+    })
+    .to_string())
+}
+
+async fn mcp_list_tasks(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let status = mcp_arg_str(args, "status").unwrap_or("pending");
+    if !matches!(
+        status,
+        "pending" | "done" | "failed" | "overdue" | "all"
+    ) {
+        return Err(format!(
+            "invalid status '{status}' — use pending | done | failed | overdue | all"
+        ));
+    }
+    let category = match mcp_arg_str(args, "category") {
+        Some(c) => Some(mcp_category(Some(c))?),
+        None => None,
+    };
+    let day = mcp_arg_str(args, "date");
+    let mut list = mcp_apply_filters(mcp_visible(&backup), status, day, category.as_deref());
+    mcp_sort_by_remind(&mut list, false);
+    list.truncate(mcp_limit(args, 50));
+    Ok(json!({ "count": list.len(), "tasks": list }).to_string())
+}
+
+async fn mcp_list_archive(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let include = mcp_arg_str(args, "include").unwrap_or("all");
+    let status = match include {
+        "all" | "done" | "failed" => include,
+        other => {
+            return Err(format!(
+                "invalid include '{other}' — use all | done | failed"
+            ))
+        }
+    };
+    let day = mcp_arg_str(args, "date");
+    // The app archive shows done + failed tasks; "done"/"failed" narrow it.
+    let filter_status = if status == "all" { "all" } else { status };
+    let mut list: Vec<Value> = mcp_apply_filters(mcp_visible(&backup), filter_status, day, None)
+        .into_iter()
+        .filter(|t| {
+            let done = t.get("done").and_then(|v| v.as_bool()).unwrap_or(false);
+            let failed = t
+                .get("failed")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if status == "all" {
+                done || failed
+            } else {
+                true // status already filtered
+            }
+        })
+        .collect();
+    mcp_sort_by_remind(&mut list, true);
+    list.truncate(mcp_limit(args, 50));
+    Ok(json!({ "count": list.len(), "tasks": list }).to_string())
+}
+
+async fn mcp_list_skills(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let include_done = mcp_arg_bool(args, "include_done").unwrap_or(true);
+    let mut list: Vec<Value> = mcp_apply_filters(
+        mcp_visible(&backup),
+        if include_done { "all" } else { "pending" },
+        None,
+        Some("learning"),
+    );
+    mcp_sort_by_remind(&mut list, false);
+    list.truncate(mcp_limit(args, 50));
+    Ok(json!({ "count": list.len(), "skills": list }).to_string())
+}
+
+async fn mcp_get_progress(state: &AppState, auth: &AuthUser) -> Result<String, String> {
+    let backup = mcp_load(state, &auth.user_id).await?;
+    Ok(json!({ "progress": backup.progress }).to_string())
+}
+
+async fn mcp_create_task(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let title = mcp_arg_str(args, "title")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "title is required (1-500 characters)".to_string())?
+        .to_string();
+    if title.chars().count() > 500 {
+        return Err("title limited to 500 characters".into());
+    }
+
+    let remind_at = match mcp_arg_str(args, "remind_at") {
+        Some(raw) => {
+            if mcp_parse_ts(raw).is_none() {
+                return Err(format!(
+                    "remind_at must be an RFC3339 timestamp, got '{raw}'"
+                ));
+            }
+            raw.to_string()
+        }
+        None => mcp_now(),
+    };
+    let remind_until = match mcp_arg_str(args, "remind_until") {
+        Some(raw) => {
+            if mcp_parse_ts(raw).is_none() {
+                return Err(format!(
+                    "remind_until must be an RFC3339 timestamp, got '{raw}'"
+                ));
+            }
+            raw.to_string()
+        }
+        None => {
+            let base = mcp_parse_ts(&remind_at).unwrap_or_else(|| OffsetDateTime::now_utc());
+            (base + Duration::hours(1))
+                .format(&Rfc3339)
+                .unwrap_or_else(|_| remind_at.clone())
+        }
+    };
+
+    let importance = mcp_importance(mcp_arg_str(args, "importance"))?;
+    let repeat = mcp_repeat(mcp_arg_str(args, "repeat"))?;
+    let category = mcp_category(mcp_arg_str(args, "category"))?;
+    if let Some(raw) = mcp_arg_str(args, "custom_repeat_unit") {
+        if !matches!(raw, "days" | "weeks" | "months") {
+            return Err("custom_repeat_unit must be days | weeks | months".into());
+        }
+    }
+    let skill_progress = mcp_arg_i64(args, "skill_progress").unwrap_or(0);
+    if !(0..=100).contains(&skill_progress) {
+        return Err("skill_progress must be between 0 and 100".into());
+    }
+
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+    let next_id = mcp_next_id(&backup.tasks);
+
+    let mut task = json!({
+        "id": next_id,
+        "title": title,
+        "remindAt": remind_at,
+        "remindUntil": remind_until,
+        "done": false,
+        "importance": importance,
+        "superReminderIntervalMinutes": 15,
+        "scheduleMode": "range",
+        "repeat": repeat,
+        "customRepeatEvery": mcp_arg_i64(args, "custom_repeat_every").unwrap_or(1),
+        "customRepeatUnit": mcp_arg_str(args, "custom_repeat_unit").unwrap_or("days"),
+        "updatedAt": mcp_now(),
+    });
+
+    if let Some(steps) = args.get("steps") {
+        let arr = steps
+            .as_array()
+            .ok_or_else(|| "steps must be an array of strings".to_string())?;
+        let mut out = Vec::new();
+        for s in arr {
+            let text = s
+                .as_str()
+                .ok_or_else(|| "steps must be an array of strings".to_string())?;
+            out.push(text.to_string());
+        }
+        if !out.is_empty() {
+            task["steps"] = json!(out);
+        }
+    }
+    if let Some(raw) = args.get("skill_steps") {
+        let steps = mcp_skill_steps(raw)?;
+        if !steps.is_empty() {
+            let percent = mcp_skill_percent(&steps);
+            task["skillSteps"] = json!(steps);
+            if args.get("skill_progress").is_none() {
+                task["skillProgress"] = json!(percent);
+            }
+        }
+    }
+    if skill_progress > 0 && task.get("skillProgress").is_none() {
+        task["skillProgress"] = json!(skill_progress);
+    }
+    if category == "learning" {
+        task["category"] = json!("learning");
+    }
+    if mcp_arg_bool(args, "in_progress").unwrap_or(false) {
+        task["inProgress"] = json!(true);
+    }
+    if let Some(n) = mcp_arg_str(args, "nudge").filter(|s| !s.is_empty()) {
+        task["nudge"] = json!(n);
+    }
+    if let Some(n) = mcp_arg_str(args, "finish_nudge").filter(|s| !s.is_empty()) {
+        task["finishNudge"] = json!(n);
+    }
+
+    backup.tasks.push(task.clone());
+    mcp_save(state, &backup).await?;
+    Ok(json!({ "created": task }).to_string())
+}
+
+async fn mcp_update_task(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+
+    if backup.deleted_tasks.contains_key(&id.to_string()) {
+        return Err(format!("task {id} was deleted"));
+    }
+    let idx = backup
+        .tasks
+        .iter()
+        .position(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id))
+        .ok_or_else(|| format!("task {id} not found"))?;
+    let task = backup.tasks[idx]
+        .as_object_mut()
+        .ok_or_else(|| "stored task is malformed".to_string())?;
+
+    let mut changed = false;
+
+    if let Some(raw) = mcp_arg_str(args, "title") {
+        let title = raw.trim();
+        if title.is_empty() || title.chars().count() > 500 {
+            return Err("title must be 1-500 characters".into());
+        }
+        task.insert("title".into(), json!(title));
+        changed = true;
+    }
+    for (key, field) in [
+        ("remind_at", "remindAt"),
+        ("remind_until", "remindUntil"),
+    ] {
+        if let Some(raw) = mcp_arg_str(args, key) {
+            if mcp_parse_ts(raw).is_none() {
+                return Err(format!("{key} must be an RFC3339 timestamp, got '{raw}'"));
+            }
+            task.insert(field.into(), json!(raw));
+            changed = true;
+        }
+    }
+    if let Some(raw) = mcp_arg_str(args, "importance") {
+        task.insert("importance".into(), json!(mcp_importance(Some(raw))?));
+        changed = true;
+    }
+    if let Some(raw) = mcp_arg_str(args, "repeat") {
+        task.insert("repeat".into(), json!(mcp_repeat(Some(raw))?));
+        changed = true;
+    }
+    if let Some(raw) = mcp_arg_str(args, "category") {
+        task.insert("category".into(), json!(mcp_category(Some(raw))?));
+        changed = true;
+    }
+    if let Some(raw) = mcp_arg_str(args, "schedule_mode") {
+        if !matches!(raw, "range" | "fixed") {
+            return Err("schedule_mode must be range | fixed".into());
+        }
+        task.insert("scheduleMode".into(), json!(raw));
+        changed = true;
+    }
+    if let Some(raw) = mcp_arg_str(args, "custom_repeat_unit") {
+        if !matches!(raw, "days" | "weeks" | "months") {
+            return Err("custom_repeat_unit must be days | weeks | months".into());
+        }
+        task.insert("customRepeatUnit".into(), json!(raw));
+        changed = true;
+    }
+    if let Some(n) = mcp_arg_i64(args, "custom_repeat_every") {
+        if n < 1 || n > 999 {
+            return Err("custom_repeat_every must be between 1 and 999".into());
+        }
+        task.insert("customRepeatEvery".into(), json!(n));
+        changed = true;
+    }
+    if let Some(n) = mcp_arg_i64(args, "super_reminder_interval_minutes") {
+        if n < 1 || n > 1440 {
+            return Err("super_reminder_interval_minutes must be 1-1440".into());
+        }
+        task.insert("superReminderIntervalMinutes".into(), json!(n));
+        changed = true;
+    }
+    if let Some(v) = mcp_arg_bool(args, "done") {
+        task.insert("done".into(), json!(v));
+        if v {
+            task.insert("failed".into(), json!(false));
+            task.insert("inProgress".into(), json!(false));
+        }
+        changed = true;
+    }
+    if let Some(v) = mcp_arg_bool(args, "failed") {
+        task.insert("failed".into(), json!(v));
+        if v {
+            task.insert("done".into(), json!(false));
+        }
+        changed = true;
+    }
+    if let Some(v) = mcp_arg_bool(args, "in_progress") {
+        task.insert("inProgress".into(), json!(v));
+        changed = true;
+    }
+    if let Some(raw) = args.get("steps") {
+        let arr = raw
+            .as_array()
+            .ok_or_else(|| "steps must be an array of strings".to_string())?;
+        let mut out = Vec::new();
+        for s in arr {
+            let text = s
+                .as_str()
+                .ok_or_else(|| "steps must be an array of strings".to_string())?;
+            out.push(text.to_string());
+        }
+        task.insert("steps".into(), json!(out));
+        changed = true;
+    }
+    if let Some(raw) = args.get("completed_steps") {
+        let arr = raw
+            .as_array()
+            .ok_or_else(|| "completed_steps must be an array of integers".to_string())?;
+        let mut out = Vec::new();
+        for s in arr {
+            let n = s
+                .as_i64()
+                .ok_or_else(|| "completed_steps must be an array of integers".to_string())?;
+            if n < 0 || n > 10000 {
+                return Err("completed_steps entries must be 0-10000".into());
+            }
+            out.push(n);
+        }
+        task.insert("completedSteps".into(), json!(out));
+        changed = true;
+    }
+    if let Some(raw) = args.get("skill_steps") {
+        let steps = mcp_skill_steps(raw)?;
+        let percent = mcp_skill_percent(&steps);
+        task.insert("skillSteps".into(), json!(steps));
+        if args.get("skill_progress").is_none() {
+            task.insert("skillProgress".into(), json!(percent));
+        }
+        changed = true;
+    }
+    if let Some(n) = mcp_arg_i64(args, "skill_progress") {
+        if !(0..=100).contains(&n) {
+            return Err("skill_progress must be between 0 and 100".into());
+        }
+        task.insert("skillProgress".into(), json!(n));
+        changed = true;
+    }
+    if let Some(n) = mcp_arg_str(args, "nudge") {
+        task.insert("nudge".into(), json!(n));
+        changed = true;
+    }
+    if let Some(n) = mcp_arg_str(args, "finish_nudge") {
+        task.insert("finishNudge".into(), json!(n));
+        changed = true;
+    }
+
+    if !changed {
+        return Err("no updatable fields provided".into());
+    }
+    task.insert("updatedAt".into(), json!(mcp_now()));
+    let updated = Value::Object(task.clone());
+    mcp_save(state, &backup).await?;
+    Ok(json!({ "updated": updated }).to_string())
+}
+
+async fn mcp_complete_task(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
+    let done = mcp_arg_bool(args, "done").unwrap_or(true);
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+
+    if backup.deleted_tasks.contains_key(&id.to_string()) {
+        return Err(format!("task {id} was deleted"));
+    }
+    let idx = backup
+        .tasks
+        .iter()
+        .position(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id))
+        .ok_or_else(|| format!("task {id} not found"))?;
+    let task = backup.tasks[idx]
+        .as_object_mut()
+        .ok_or_else(|| "stored task is malformed".to_string())?;
+
+    // Mirrors the app's toggle: completing clears failed + inProgress;
+    // un-completing leaves the other flags untouched.
+    task.insert("done".into(), json!(done));
+    if done {
+        task.insert("failed".into(), json!(false));
+        task.insert("inProgress".into(), json!(false));
+    }
+    task.insert("updatedAt".into(), json!(mcp_now()));
+    let updated = Value::Object(task.clone());
+    mcp_save(state, &backup).await?;
+    Ok(json!({ "updated": updated }).to_string())
+}
+
+async fn mcp_delete_task(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+    let existed = backup
+        .tasks
+        .iter()
+        .any(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id));
+    if !existed && !backup.deleted_tasks.contains_key(&id.to_string()) {
+        return Err(format!("task {id} not found"));
+    }
+    // Tombstone (what the app's reconcile consumes) + drop it from the array.
+    backup
+        .deleted_tasks
+        .insert(id.to_string(), mcp_now());
+    backup.tasks.retain(|t| t.get("id").and_then(|v| v.as_i64()) != Some(id));
+    mcp_save(state, &backup).await?;
+    Ok(json!({ "deleted": id }).to_string())
+}
+
+// ─── MCP tool catalog ─────────────────────────────────────────────────────────
+
+fn mcp_tool_names() -> Vec<&'static str> {
+    vec![
+        "milos_today",
+        "milos_list_tasks",
+        "milos_list_archive",
+        "milos_list_skills",
+        "milos_get_progress",
+        "milos_create_task",
+        "milos_update_task",
+        "milos_complete_task",
+        "milos_delete_task",
+    ]
+}
+
+fn mcp_tools() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "milos_today",
+            "description": "Get the MILOS agenda for one day (default: today, UTC): pending tasks sorted oldest-first plus counts of pending/done/failed. Use this first for an overview.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "date": { "type": "string", "description": "YYYY-MM-DD (UTC). Defaults to today." }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_list_tasks",
+            "description": "List MILOS tasks with filters, sorted oldest-first. status: pending (default) | done | failed | overdue | all. category: regular (default) | learning (skills).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "status": { "type": "string", "enum": ["pending", "done", "failed", "overdue", "all"] },
+                    "date": { "type": "string", "description": "YYYY-MM-DD (UTC) filter on scheduled date" },
+                    "category": { "type": "string", "enum": ["regular", "learning"] },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_list_archive",
+            "description": "List archived MILOS tasks (completed and/or failed), like the app's Archive screen, sorted newest-first. Optional date scopes to a single day.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "date": { "type": "string", "description": "YYYY-MM-DD (UTC) — archive of that day only" },
+                    "include": { "type": "string", "enum": ["all", "done", "failed"], "default": "all" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_list_skills",
+            "description": "List MILOS skills (tasks with category=learning): milestone steps, progress percent, schedule and status.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "include_done": { "type": "boolean", "default": true, "description": "Include completed skills" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_get_progress",
+            "description": "Get MILOS progress data: daily streak, week history, prayer counts by day, custom streaks and custom habits.",
+            "inputSchema": { "type": "object", "properties": {} }
+        }),
+        json!({
+            "name": "milos_create_task",
+            "description": "Create a MILOS task (or a skill with category=learning). Scheduled at remind_at (default now, UTC) so it shows in Today. Importance: normal | important | high.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["title"],
+                "properties": {
+                    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+                    "remind_at": { "type": "string", "description": "RFC3339 timestamp, e.g. 2026-12-22T18:30:00Z. Default: now." },
+                    "remind_until": { "type": "string", "description": "RFC3339 end time. Default: remind_at + 1 hour." },
+                    "importance": { "type": "string", "enum": ["normal", "important", "high", "necessary", "superNecessary"] },
+                    "repeat": { "type": "string", "enum": ["none", "daily", "weekly", "monthly", "custom"] },
+                    "custom_repeat_every": { "type": "integer", "minimum": 1, "maximum": 999 },
+                    "custom_repeat_unit": { "type": "string", "enum": ["days", "weeks", "months"] },
+                    "category": { "type": "string", "enum": ["regular", "learning"] },
+                    "steps": { "type": "array", "items": { "type": "string" } },
+                    "skill_steps": { "type": "array", "items": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" }, "date": { "type": "string" }, "done": { "type": "boolean" } } } },
+                    "skill_progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "in_progress": { "type": "boolean" },
+                    "nudge": { "type": "string" },
+                    "finish_nudge": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_update_task",
+            "description": "Edit fields of an existing MILOS task or skill (partial patch: send only what changes). Skill fields: skill_steps (recomputes skill_progress unless given), skill_progress. done=true also clears failed/in_progress.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+                    "remind_at": { "type": "string", "description": "RFC3339" },
+                    "remind_until": { "type": "string", "description": "RFC3339" },
+                    "importance": { "type": "string", "enum": ["normal", "important", "high", "necessary", "superNecessary"] },
+                    "repeat": { "type": "string", "enum": ["none", "daily", "weekly", "monthly", "custom"] },
+                    "custom_repeat_every": { "type": "integer", "minimum": 1, "maximum": 999 },
+                    "custom_repeat_unit": { "type": "string", "enum": ["days", "weeks", "months"] },
+                    "schedule_mode": { "type": "string", "enum": ["range", "fixed"] },
+                    "super_reminder_interval_minutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+                    "category": { "type": "string", "enum": ["regular", "learning"] },
+                    "done": { "type": "boolean" },
+                    "failed": { "type": "boolean" },
+                    "in_progress": { "type": "boolean" },
+                    "steps": { "type": "array", "items": { "type": "string" } },
+                    "completed_steps": { "type": "array", "items": { "type": "integer" } },
+                    "skill_steps": { "type": "array", "items": { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" }, "date": { "type": "string" }, "done": { "type": "boolean" } } } },
+                    "skill_progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "nudge": { "type": "string" },
+                    "finish_nudge": { "type": "string" }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_complete_task",
+            "description": "Mark a MILOS task done (default) or undo completion with done=false. Completing also clears failed and in_progress flags.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "done": { "type": "boolean", "default": true }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_delete_task",
+            "description": "Delete a MILOS task or skill. Safe soft-delete: records a tombstone so it disappears from the app and future syncs.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": { "id": { "type": "integer" } }
+            }
+        }),
+    ]
+}
+
+// ─── MCP tests ────────────────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod mcp_tests {
+    use super::*;
+
+    fn backup_with(tasks: Vec<Value>, deleted: HashMap<String, String>) -> BackupDoc {
+        BackupDoc {
+            user_id: "u1".into(),
+            tasks,
+            progress: json!({}),
+            deleted_tasks: deleted,
+            updated_at: None,
+        }
+    }
+
+    fn task_json(id: i64, remind_at: &str, updated_at: Option<&str>) -> Value {
+        let mut t = json!({
+            "id": id,
+            "title": format!("task {id}"),
+            "remindAt": remind_at,
+            "remindUntil": remind_at,
+            "done": false,
+        });
+        if let Some(ts) = updated_at {
+            t["updatedAt"] = json!(ts);
+        }
+        t
+    }
+
+    #[test]
+    fn day_key_takes_date_prefix() {
+        assert_eq!(mcp_day_key("2026-12-22T23:59:59.000Z"), "2026-12-22");
+        assert_eq!(mcp_day_key("2026-01-05T00:00:00+00:00"), "2026-01-05");
+    }
+
+    #[test]
+    fn now_is_rfc3339_and_parses_back() {
+        let now = mcp_now();
+        assert!(mcp_parse_ts(&now).is_some(), "unparsable: {now}");
+        assert!(!now.ends_with("+00:00"), "UTC should be Z-normalized: {now}");
+    }
+
+    #[test]
+    fn visible_hides_tombstoned_tasks() {
+        let mut deleted = HashMap::new();
+        deleted.insert("2".into(), "2026-12-22T10:00:00.000Z".into());
+        // task2 updated BEFORE deletion → hidden
+        // task3 updated AFTER deletion → visible
+        // task4 tombstoned but no updatedAt → hidden (app rule)
+        deleted.insert("4".into(), "2026-12-22T10:00:00.000Z".into());
+        let b = backup_with(
+            vec![
+                task_json(1, "2026-12-22T09:00:00.000Z", Some("2026-12-20T09:00:00.000Z")),
+                task_json(2, "2026-12-22T09:00:00.000Z", Some("2026-12-21T09:00:00.000Z")),
+                task_json(3, "2026-12-22T09:00:00.000Z", Some("2026-12-23T09:00:00.000Z")),
+                task_json(4, "2026-12-22T09:00:00.000Z", None),
+            ],
+            deleted,
+        );
+        let ids: Vec<i64> = mcp_visible(&b)
+            .iter()
+            .filter_map(|t| t.get("id").and_then(|v| v.as_i64()))
+            .collect();
+        assert_eq!(ids, vec![1, 3]);
+    }
+
+    #[test]
+    fn filters_by_status_day_and_category() {
+        let mut done_task = task_json(1, "2026-12-20T09:00:00.000Z", None);
+        done_task["done"] = json!(true);
+        let mut skill = task_json(2, "2026-12-22T09:00:00.000Z", None);
+        skill["category"] = json!("learning");
+        let pending = task_json(3, "2026-12-22T10:00:00.000Z", None);
+        let tasks = vec![done_task, skill, pending];
+
+        let p = mcp_apply_filters(tasks.clone(), "pending", None, None);
+        assert_eq!(p.len(), 2);
+
+        let d = mcp_apply_filters(tasks.clone(), "done", None, None);
+        assert_eq!(d.len(), 1);
+
+        let day = mcp_apply_filters(tasks.clone(), "all", Some("2026-12-22"), None);
+        assert_eq!(day.len(), 2);
+
+        let skills = mcp_apply_filters(tasks.clone(), "all", None, Some("learning"));
+        assert_eq!(skills.len(), 1);
+
+    }
+
+    #[test]
+    fn overdue_matches_only_pending_past_tasks() {
+        let past = task_json(1, "2020-01-01T09:00:00.000Z", None);
+        let future = task_json(2, "2999-01-01T09:00:00.000Z", None);
+        let mut done_task = task_json(3, "2020-01-01T09:00:00.000Z", None);
+        done_task["done"] = json!(true);
+        let out = mcp_apply_filters(vec![past, future, done_task], "overdue", None, None);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0]["id"], 1);
+    }
+
+    #[test]
+    fn next_id_is_max_plus_one() {
+        assert_eq!(mcp_next_id(&[]), 1);
+        let tasks = vec![task_json(3, "2026-12-22T09:00:00.000Z", None), task_json(7, "2026-12-22T09:00:00.000Z", None)];
+        assert_eq!(mcp_next_id(&tasks), 8);
+    }
+
+    #[test]
+    fn importance_aliases_map_to_app_enums() {
+        assert_eq!(mcp_importance(None).unwrap(), "normal");
+        assert_eq!(mcp_importance(Some("Important")).unwrap(), "necessary");
+        assert_eq!(mcp_importance(Some("high")).unwrap(), "superNecessary");
+        assert_eq!(mcp_importance(Some("superNecessary")).unwrap(), "superNecessary");
+        assert!(mcp_importance(Some("urgent")).is_err());
+    }
+
+    #[test]
+    fn skill_percent_rounds_like_the_app() {
+        let steps = json!([
+            {"title": "a", "date": "2026-12-22T00:00:00Z", "done": true},
+            {"title": "b", "date": "2026-12-22T00:00:00Z", "done": false},
+            {"title": "c", "date": "2026-12-22T00:00:00Z", "done": true},
+            {"title": "d", "date": "2026-12-22T00:00:00Z", "done": false}
+        ]);
+        let arr = steps.as_array().unwrap();
+        assert_eq!(mcp_skill_percent(arr), 50);
+        assert_eq!(mcp_skill_percent(&[]), 0);
+    }
+
+    #[test]
+    fn tool_catalog_is_unique_and_schemas_are_objects() {
+        let names = mcp_tool_names();
+        let tools = mcp_tools();
+        assert_eq!(names.len(), tools.len());
+        let mut seen = std::collections::HashSet::new();
+        for tool in &tools {
+            let name = tool["name"].as_str().unwrap().to_string();
+            assert!(seen.insert(name.clone()), "duplicate tool {name}");
+            assert!(names.contains(&name.as_str()), "tool {name} missing from names");
+            assert_eq!(tool["inputSchema"]["type"], "object");
+            assert!(tool["description"].as_str().unwrap().len() > 20);
+        }
+    }
+
+    #[test]
+    fn rpc_envelopes_are_jsonrpc2() {
+        let ok = rpc_ok(json!(1), json!({"pong": true}));
+        assert_eq!(ok["jsonrpc"], "2.0");
+        assert_eq!(ok["id"], 1);
+        assert_eq!(ok["result"]["pong"], true);
+        let err = rpc_err(Value::Null, -32600, "Invalid Request");
+        assert_eq!(err["error"]["code"], -32600);
+        assert!(err["id"].is_null());
+    }
+
+    #[test]
+    fn day_counts_split_by_state() {
+        let mut a = task_json(1, "2026-12-22T09:00:00.000Z", None);
+        a["done"] = json!(true);
+        let mut b = task_json(2, "2026-12-22T10:00:00.000Z", None);
+        b["failed"] = json!(true);
+        let c = task_json(3, "2026-12-22T11:00:00.000Z", None);
+        let other_day = task_json(4, "2026-12-23T11:00:00.000Z", None);
+        let counts = mcp_day_counts(&[a, b, c, other_day], "2026-12-22");
+        assert_eq!(counts["pending"], 1);
+        assert_eq!(counts["done"], 1);
+        assert_eq!(counts["failed"], 1);
     }
 }
