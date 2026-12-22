@@ -922,14 +922,40 @@ Review the day honestly and suggest one small step for tomorrow.''';
     final hasTasks = _tasks.where((t) => !t.done && !t.failed).isNotEmpty;
     // Pre-header widgets that scroll together with the task list.
     final headerWidgets = <Widget>[
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
-        decoration: const BoxDecoration(
-          color: kPaper,
-          border: Border(bottom: BorderSide(color: kBorder)),
-        ),
-        child: Column(
+      Stack(
+        children: [
+          Positioned(
+            top: -56,
+            right: -46,
+            child: Container(
+              width: 156,
+              height: 156,
+              decoration: const BoxDecoration(
+                color: kTeal,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 76,
+            right: 42,
+            child: Transform.rotate(
+              angle: 1.9,
+              child: const Icon(
+                Icons.change_history_rounded,
+                size: 54,
+                color: kAmber,
+              ),
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
+            decoration: const BoxDecoration(
+              color: kPaper,
+              border: Border(bottom: BorderSide(color: kBorder)),
+            ),
+            child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -1000,6 +1026,8 @@ Review the day honestly and suggest one small step for tomorrow.''';
             ),
           ],
         ),
+      ),
+        ],
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 3, 22, 0),
@@ -1593,7 +1621,7 @@ class _HeaderRing extends StatelessWidget {
           child: CircularProgressIndicator(
             value: progress,
             strokeWidth: 7,
-            backgroundColor: kBorder,
+            backgroundColor: kInk,
             valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
           ),
         ),
