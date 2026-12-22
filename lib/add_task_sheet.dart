@@ -587,7 +587,6 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                     height: 52,
                     child: FilledButton(
                       onPressed: _save,
-                      child: Text(_text('Save task', 'حفظ المهمة')),
                       style: FilledButton.styleFrom(
                         backgroundColor: _teal,
                         foregroundColor: kInk,
@@ -595,6 +594,7 @@ class _AddTaskSheetState extends State<AddTaskSheet> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
+                      child: Text(_text('Save task', 'حفظ المهمة')),
                     ),
                   ),
                 ),
