@@ -538,6 +538,7 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
           ],
         ),
       ),
+      ),
       transitionBuilder: (_, animation, _, child) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(
@@ -1620,21 +1621,6 @@ class _ProgressPanel extends StatelessWidget {
           }),
         ),
       ],
-    ),
-  );
-}
-
-class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks({required this.arabic});
-  final bool arabic;
-  @override
-  Widget build(BuildContext context) => EmptyState(
-    icon: Icons.check_circle_outline_rounded,
-    title: _localized(arabic, 'Your list is empty.', 'قائمتك فارغة.'),
-    message: _localized(
-      arabic,
-      'Tap New task to add your first one.',
-      'اضغط على «مهمة جديدة» لإضافة أول مهمة.',
     ),
   );
 }

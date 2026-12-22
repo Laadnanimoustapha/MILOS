@@ -765,7 +765,6 @@ As my coach and mentor, evaluate my discipline and give me practical advice on h
               final name = HabitStore.prayerNames[i];
               final label = _arabic ? HabitStore.prayerNamesAr[i] : name;
               final week = _weekPrayerTotals[name] ?? 0;
-              final total = _allPrayerTotals[name] ?? 0;
               final ratio = (week / 7).clamp(0.0, 1.0);
               final extra = week > 7 ? week - 7 : 0;
               return Padding(

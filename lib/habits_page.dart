@@ -97,7 +97,7 @@ class _HabitsPageState extends State<HabitsPage> {
     setState(() => _prayerCounts[name] = result.clamp(0, 99).toInt());
   }
 
-  Future<void> _incrementPrayer(String name) async {
+  Future<void> _incrementPrayer(String prayer) async {
     await HabitStore.incrementPrayer(prayer);
     await _refreshPrayers();
     SyncService.syncNow();
@@ -402,7 +402,7 @@ class _HabitsPageState extends State<HabitsPage> {
                             ),
                           ),
                           Text(
-                            _t('Total: $total today', 'المجموع: $total اليوم'),
+                            _t('Total: $totalAllTime today', 'المجموع: $totalAllTime اليوم'),
                             style: const TextStyle(
                               fontSize: 10,
                               color: _muted,
