@@ -398,7 +398,6 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
     return null;
   }
 
-  String get _todayLabel => longDateLabel(DateTime.now(), _arabic);
 
   Future<void> _openArchive() async {
     await Navigator.of(context).push(
@@ -769,18 +768,37 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   }
 
   /// Returns a dynamic time-of-day greeting.
-  String get _greeting {
-    final hour = DateTime.now().hour;
-    if (hour < 12) {
-      return _text('Good morning,', 'صباح الخير،');
-    } else if (hour < 17) {
-      return _text('Good afternoon,', 'مساء الخير،');
-    } else if (hour < 21) {
-      return _text('Good evening,', 'مساء النور،');
-    } else {
-      return _text('Good night,', 'تصبح على خير،');
-    }
-  }
+  /// Masthead stat row: big bold number, uppercase micro-label, hairline.
+  Widget _mastheadStat(String value, String label, Color color) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 28,
+            height: 1.05,
+            letterSpacing: -1,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            letterSpacing: 1.4,
+            fontWeight: FontWeight.w700,
+            color: kMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Divider(height: 1, color: kBorder),
+      ],
+    ),
+  );
 
   Future<void> _openEveningCoach(Task? tomorrowTask) async {
     final failed = _tasks
@@ -960,23 +978,9 @@ Review the day honestly and suggest one small step for tomorrow.''';
           children: [
             Row(
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _todayLabel,
-                      style: AppText.overline.copyWith(color: kMuted),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      _greeting,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: kMuted,
-                      ),
-                    ),
-                  ],
+                Text(
+                  shortDateLabel(DateTime.now(), _arabic).toUpperCase(),
+                  style: AppText.overline.copyWith(color: kInk),
                 ),
                 const Spacer(),
                 _HeaderIcon(
@@ -994,33 +998,63 @@ Review the day honestly and suggest one small step for tomorrow.''';
                 _MilosButton(onTap: _openMilos),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            Text(
+              _text('Today', 'اليوم'),
+              style: AppText.display.copyWith(fontSize: 54),
+            ),
+            const SizedBox(height: 10),
+            Text.rich(
+              TextSpan(
+                text: _text(
+                  'A small step forward is still a ',
+                  'ما زالت الخطوة الصغيرة ',
+                ),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: kInk,
+                  height: 1.4,
+                ),
+                children: [
+                  TextSpan(
+                    text: _text('good day.', 'يومًا جيدًا.'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: kTealPressed,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 26),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _HeaderRing(progress: progress, arabic: _arabic),
+                const SizedBox(width: 20),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        _text('Today', 'اليوم'),
-                        style: AppText.display,
+                      _mastheadStat(
+                        '$_todayTotal',
+                        _text('TOTAL TASKS', 'المهام الكلية'),
+                        kInk,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _text(
-                          'A fresh page, at your own pace.',
-                          'يوم جديد، على مهل.',
-                        ),
-                        style: const TextStyle(fontSize: 13, color: kMuted),
+                      _mastheadStat(
+                        '$_completed',
+                        _text('COMPLETED', 'منجزة'),
+                        kTeal,
+                      ),
+                      _mastheadStat(
+                        '$pendingToday',
+                        _text('IN PROGRESS', 'قيد التنفيذ'),
+                        kAmber,
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 14),
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: _HeaderRing(progress: progress),
                 ),
               ],
             ),
@@ -1602,36 +1636,53 @@ class _GentleNote extends StatelessWidget {
   );
 }
 
-/// Thin sage progress ring for the masthead — the mockup's signature
-/// "2 of 6 tasks" ring, quiet and shadowless.
+/// Masthead progress ring — thick teal arc on an ink track with a bold
+/// percentage and micro-label, per design/direction2-c.jpg.
 class _HeaderRing extends StatelessWidget {
-  const _HeaderRing({required this.progress});
+  const _HeaderRing({required this.progress, required this.arabic});
   final double progress;
+  final bool arabic;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 92,
-    height: 92,
+    width: 108,
+    height: 108,
     child: Stack(
       alignment: Alignment.center,
       children: [
         SizedBox(
-          width: 92,
-          height: 92,
+          width: 108,
+          height: 108,
           child: CircularProgressIndicator(
             value: progress,
-            strokeWidth: 7,
+            strokeWidth: 9,
             backgroundColor: kInk,
             valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
           ),
         ),
-        Text(
-          '${(progress * 100).round()}%',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: kMuted,
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${(progress * 100).round()}%',
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1,
+                color: kInk,
+              ),
+            ),
+            const SizedBox(height: 1),
+            Text(
+              arabic ? 'التقدم' : 'PROGRESS',
+              style: const TextStyle(
+                fontSize: 9,
+                letterSpacing: 1.4,
+                fontWeight: FontWeight.w700,
+                color: kMuted,
+              ),
+            ),
+          ],
         ),
       ],
     ),
