@@ -1,0 +1,246 @@
+import 'package:flutter/material.dart';
+import 'app_theme.dart';
+
+import 'memory_store.dart';
+import 'ui_kit.dart';
+import 'sync_service.dart';
+
+// ---------------------------------------------------------------------------
+// Colour tokens (match the rest of the app)
+// ---------------------------------------------------------------------------
+const _teal = kTeal;
+const _ink = kInk;
+const _muted = kMuted;
+const _paper = kPaper;
+
+// ---------------------------------------------------------------------------
+// MemoryPage — lets the user view and delete what Milos remembers about them.
+// ---------------------------------------------------------------------------
+class MemoryPage extends StatefulWidget {
+  const MemoryPage({super.key, required this.arabic});
+  final bool arabic;
+
+  @override
+  State<MemoryPage> createState() => _MemoryPageState();
+}
+
+class _MemoryPageState extends State<MemoryPage> {
+  final _store = MemoryStore();
+  List<String> _memories = [];
+  bool _loading = true;
+
+  String _t(String en, String ar) => widget.arabic ? ar : en;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final m = await _store.load();
+    if (!mounted) return;
+    setState(() {
+      _memories = m;
+      _loading = false;
+    });
+  }
+
+  Future<void> _delete(int index) async {
+    await _store.delete(index);
+    SyncService.syncNow();
+    await _load();
+  }
+
+  Future<void> _confirmClearAll() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(_t('Clear all memory?', 'مسح كل الذاكرة؟')),
+        content: Text(
+          _t(
+            'Milos will forget everything he learned about you. This cannot be undone.',
+            'سيتذكر ميلوس من جديد. لا يمكن التراجع عن هذا.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(_t('Cancel', 'إلغاء')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              _t('Clear all', 'مسح الكل'),
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _store.clear();
+    SyncService.syncNow();
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _paper,
+      appBar: AppBar(
+        title: Text(_t("Milos's Memory", 'ذاكرة ميلوس')),
+        actions: [
+          if (_memories.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: _t('Clear all', 'مسح الكل'),
+              onPressed: _confirmClearAll,
+            ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: _teal))
+          : _memories.isEmpty
+          ? _EmptyMemory(arabic: widget.arabic)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(
+                    _t(
+                      'These are the things Milos has learned about you from your conversations. Swipe left or tap the trash icon to forget something.',
+                      'هذه هي الأشياء التي تعلمها ميلوس عنك من محادثاتك. اسحب لليسار أو اضغط على أيقونة الحذف لمسح أي معلومة.',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: _muted,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+                for (var i = 0; i < _memories.length; i++)
+                  _MemoryCard(
+                    memory: _memories[i],
+                    index: i + 1,
+                    onDelete: () => _delete(i),
+                    arabic: widget.arabic,
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Individual memory card with swipe-to-delete
+// ---------------------------------------------------------------------------
+class _MemoryCard extends StatelessWidget {
+  const _MemoryCard({
+    required this.memory,
+    required this.index,
+    required this.onDelete,
+    required this.arabic,
+  });
+
+  final String memory;
+  final int index;
+  final VoidCallback onDelete;
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Dismissible(
+        key: ValueKey('$index:$memory'),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          decoration: BoxDecoration(
+            color: kDangerSoft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+        ),
+        onDismissed: (_) => onDelete(),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: kBorder),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: kTealSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.psychology_outlined,
+                  size: 16,
+                  color: _teal,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  memory,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: _ink,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: _muted,
+                ),
+                onPressed: onDelete,
+                tooltip: arabic ? 'حذف' : 'Forget this',
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Empty-state widget
+// ---------------------------------------------------------------------------
+class _EmptyMemory extends StatelessWidget {
+  const _EmptyMemory({required this.arabic});
+  final bool arabic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: EmptyState(
+          icon: Icons.psychology_outlined,
+          title: arabic
+              ? 'ميلوس لم يتعلم شيئاً بعد'
+              : 'Milos hasn\'t learned anything yet',
+          message: arabic
+              ? 'تحدث مع ميلوس وسيتذكر تفضيلاتك وعاداتك تلقائياً.'
+              : 'Chat with Milos and he will start remembering your preferences and habits automatically.',
+        ),
+      ),
+    );
+  }
+}

@@ -22,6 +22,13 @@ const kDanger = Color(0xFFE74C3C);
 const kDangerDeep = Color(0xFF4A1713);
 const kDangerSoft = Color(0xFFFBE3E0); // tint on cream
 
+// Legacy aliases — restored screens still reference the old token names.
+const kOrange = kAmber; // was a separate orange; amber is the spark now
+const kSky = kAmber; // secondary accent collapsed into amber
+const kOnInk = kOnDark; // muted text on ink surfaces
+const kOnInkSoft = Color(0x1FFFFFFF); // faint overlay on dark surfaces
+const kAmberSoft = Color(0xFFFDEBCB); // amber tint on cream
+
 // ─── Shared helpers used across pages ────────────────────────────────────────
 
 String localized(bool arabic, String english, String arabicText) =>
@@ -73,6 +80,7 @@ abstract final class AppText {
     fontWeight: FontWeight.w800,
     color: kInk,
   );
+  static const pageTitle = headline; // legacy alias
   static const overline = TextStyle(
     fontSize: 12,
     letterSpacing: 1.6,
