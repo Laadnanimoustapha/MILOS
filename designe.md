@@ -1,72 +1,74 @@
-# NIMOS — Design specification (Phase 1)
+# MILOS — Design specification (fresh start, direction 2)
 
-Source of truth for the from-scratch rebuild. Derived from the owner-selected
-direction mockup: `design/nimos-direction-a.jpg` (calm / editorial / stationery).
+Source of truth for the from-scratch rebuild. Owner-selected mockup:
+`design/direction2-c.jpg` — **bold editorial / graphic**.
 
 ## Character
 
-Quiet productivity. The screen should feel like good paper: warm, flat, airy.
-Hierarchy comes from **whitespace, hairlines and typography** — never from
-shadows, floating cards or saturated color.
+Confident and graphic. Warm cream canvas, ink-black panels, ONE vivid teal,
+amber as the spark. Hierarchy comes from **oversized bold type, color blocks
+and thick dividers** — flat, high-contrast, no shadows, no washed-out grays.
 
 ## Palette (tokens in `app_theme.dart`)
 
 | Token | Value | Role |
 |---|---|---|
-| `kPaper` | `#F7F6F1` | warm canvas, app background |
-| `kInk` | `#3B403A` | primary text, dark surfaces |
-| `kMuted` | `#8C918A` | secondary text, display numerals |
-| `kTeal` (sage) | `#7FA695` | the ONE accent: labels, ring, selected nav, focus |
-| `kTealPressed` | `#6B9181` | pressed sage |
-| `kTealSoft` | `#EAF1ED` | sage tint (badges, checked states) |
-| `kBorder` | `#E4E3DC` | hairlines (1px) — the primary separator |
-| `kWhite` | `#FFFFFF` | interactive surfaces only (sheets, dialogs, fields) |
-| `kDanger` / `kOrange` / `kSky` | unchanged | functional states only |
+| `kPaper` | `#F5F2E9` | warm cream canvas |
+| `kInk` | `#141414` | near-black: headlines, panels, strong text |
+| `kCard` | `#1E1E1E` | cards inside ink panels |
+| `kTeal` | `#18BFAE` | THE accent: checks, arcs, FAB, links, spans |
+| `kTealDeep` | `#0E3B37` | dark teal pill backgrounds |
+| `kTealPressed` | `#12A496` | pressed teal |
+| `kTealSoft` | `#D9F5F2` | light teal tint on cream |
+| `kAmber` | `#E8951E` | secondary spark: numbers, triangles, pills |
+| `kAmberDeep` | `#4A3410` | dark amber pill backgrounds |
+| `kMuted` | `#6F6B63` | warm gray text on cream |
+| `kOnDark` | `#A8A8A8` | muted text on ink |
+| `kWhite` | `#FFFFFF` | titles on ink, input fills |
+| `kBorder` | `#E2DDD0` | cream hairlines |
+| `kDanger` / `kDangerDeep` | `#E74C3C` / `#4A1713` | destructive only |
 
-Rule: **sage is the only decorative color.** Everything else is paper, ink, gray.
+Rule: **teal is the hero, amber is the spark** — nothing else is colorful.
 
-## Typography (system sans, no bundled fonts)
+## Typography (system sans, very bold)
 
-- **Overline**: 11–12px, `w500`, letterSpacing 1.8–2, UPPERCASE — used for
-  section labels (`TODAY`, `FOCUS`, `TASKS`, dates). Sage for content sections,
-  ink for page chrome.
-- **Display**: 40px, `w400` (NOT bold), letterSpacing −1, color `kMuted` —
-  big quiet numerals/phrases ("2 of 6 tasks").
-- **Page title**: 24px `w500`. **Section title**: 15px `w600`.
-- **Body/task**: 15–16px `w400`, `kInk`. **Caption**: 13px `kMuted`.
-- Weight contrast is LOW: calm comes from size and color, not boldness.
+- **Display**: 46px `w800`, letterSpacing −1.5, ink — the giant "Today".
+- **Stat**: 34px `w800` — big numerals (72%, 18, 13).
+- **Headline**: 22px `w800` — panel titles ("Your Tasks") in white on ink.
+- **Section label**: 12px `w700`, letterSpacing 1.6, UPPERCASE — micro labels
+  (`TOTAL TASKS`, `MON, APR 28`).
+- **Body**: 15px `w500`. **Caption**: 13px `w500` muted.
+- Weight is the voice: `w700`–`w800` everywhere it matters.
 
 ## Shape & depth
 
-- **No shadows** on content (tokens kept only for transient overlays).
-- Separators are **1px hairlines** (`kBorder`), full-bleed inside sections.
-- Radii are SMALL: controls 10, cards 14, sheets 24, pills only where a
-  capsule genuinely helps (checkbox rings, chips).
-- Cards sit **on the paper** (paper fill + hairline), never white floating
-  tiles. White is reserved for fields/sheets/dialogs.
+- **Flat** — contrast does the work: ink panel on cream, never shadows.
+- Dark sections = **ink panels with big radius (20–28)**; task cards inside =
+  `kCard` (16 radius).
+- Decorative geometry: **teal circles, amber triangles, ink blocks** bleeding
+  off the top-right of headers.
+- Thick teal divider bars above bottom nav; pill badges fully rounded.
 
 ## Components
 
-- **Section header**: sage UPPERCASE tracked label, no bars or dashes.
-- **Checkboxes**: thin outline circles (1.5px), sage fill when checked.
-- **Progress**: thin ring (track hairline, arc sage, no caps), light numeral.
-- **Bottom nav**: flat bar, top hairline, icon + uppercase-tracked label;
-  selected = sage icon + sage label, **no pill indicator**.
-- **FAB**: flat sage circle, no elevation.
-- **Buttons**: small radius (10), sage fill `w600`, or hairline outline.
-- **Inputs**: white fill, hairline border radius 10, sage focus ring.
-- **Empty states**: hairline circle + outline sage glyph, quiet copy.
+- **Header**: cream, uppercase date, giant "Today", tagline with a **teal bold
+  span** ("good day."), decorative shapes top-right.
+- **Progress**: thick ring (teal arc, ink track) + stat rows separated by
+  hairlines (big number + uppercase micro-label).
+- **Section**: full-bleed **ink panel**, white bold title + teal "See All".
+- **Task row**: `kCard`, teal check circle (ink checkmark), white bold title,
+  muted subtitle, status pill (`kTealDeep`/`kAmberDeep` bg + tint text), due
+  time.
+- **FAB**: teal circle, **ink plus**, no elevation.
+- **Bottom nav**: cream, thick teal top bar; selected = ink bold, else muted.
+- **Buttons**: teal fill with **ink bold text** (the signature combo).
 
-## Information architecture (unch FEATURE_MAP)
+## Information architecture
 
-Kept from `FEATURE_MAP.md`: tabs Tasks · Habits · Dashboard, Next Up, progress
-panel, evening close, AI chat entry, archive, settings, language/RTL. The
-mockup's labels are stylistic examples only — actual strings stay as pinned by
-tests (`Today`, `0%`, `Choose your language`, …).
+Unchanged from `FEATURE_MAP.md`: tabs Tasks · Habits · Dashboard, Next Up,
+progress, evening close, AI chat, archive, settings, language/RTL, reminders.
 
-## Rebuild order (progressive)
+## Rebuild order
 
-1. ✅ Design tokens + theme + shared kit (this phase)
-2. Today (header, Next Up, progress, list, nav)
-3. Tasks (rows, sheets, archive) · Habits · Dashboard
-4. Chat · Memory · Settings · Login/Language
+1. ✅ Tokens + theme + designed placeholder shell
+2. Today → tasks → habits → dashboard → chat → settings/login
