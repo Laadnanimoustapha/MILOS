@@ -2620,7 +2620,23 @@ fn mcp_now() -> String {
 }
 
 fn mcp_parse_ts(s: &str) -> Option<OffsetDateTime> {
-    OffsetDateTime::parse(s, &Rfc3339).ok()
+    if let Ok(t) = OffsetDateTime::parse(s, &Rfc3339) {
+        return Some(t);
+    }
+    // Common shapes models send: "YYYY-MM-DD HH:MM[:SS]", "YYYY-MM-DDTHH:MM",
+    // or a seconds-precision stamp with no offset (treated as UTC).
+    let clean = s.trim().replace(' ', "T");
+    if let Ok(t) = OffsetDateTime::parse(&clean, &Rfc3339) {
+        return Some(t);
+    }
+    if clean.len() == 16 {
+        // no seconds and no offset yet -> seconds precision, UTC
+        return OffsetDateTime::parse(&format!("{clean}:00Z"), &Rfc3339).ok();
+    }
+    if clean.len() == 19 {
+        return OffsetDateTime::parse(&format!("{clean}Z"), &Rfc3339).ok();
+    }
+    None
 }
 
 /// First10 chars of an RFC3339 timestamp = "YYYY-MM-DD" (UTC as stored).
@@ -2718,10 +2734,12 @@ async fn mcp_process(state: &AppState, auth: &AuthUser, msg: Value) -> Option<Va
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
-            let args = params
-                .get("arguments")
-                .cloned()
-                .unwrap_or_else(|| json!({}));
+            let args = mcp_normalize_args(
+                &params
+                    .get("arguments")
+                    .cloned()
+                    .unwrap_or_else(|| json!({})),
+            );
             if !mcp_tool_names().contains(&name.as_str()) {
                 return Some(rpc_err(id, -32602, format!("Unknown tool: {name}")));
             }
@@ -2791,36 +2809,110 @@ async fn mcp_save(state: &AppState, backup: &BackupDoc) -> Result<(), String> {
     Ok(())
 }
 
+/// Numeric view of a task's id: JSON number (int or float) or numeric string.
+fn task_numeric_id(task: &Value) -> Option<i64> {
+    match task.get("id")? {
+        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
+        Value::String(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
+    }
+}
+
 /// Mirrors the app's `reconcileTasks`: a task is hidden when a tombstone exists
-/// whose deletion time is not before the task's updatedAt.
+/// whose deletion time is not before the task's updatedAt. Stale tombstones
+/// (task re-created after deletion, so its id was recycled) do NOT hide it —
+/// reads and writes must agree, otherwise a visible task rejects updates.
+fn mcp_task_hidden(backup: &BackupDoc, task: &Value) -> bool {
+    let id = match task_numeric_id(task) {
+        Some(i) => i,
+        None => return false,
+    };
+    let deleted_at = match backup.deleted_tasks.get(&id.to_string()) {
+        Some(s) => s.clone(),
+        None => return false,
+    };
+    let del = match mcp_parse_ts(&deleted_at) {
+        Some(d) => d,
+        None => return false, // unparseable tombstone → keep (app treats as null)
+    };
+    match task
+        .get("updatedAt")
+        .and_then(|v| v.as_str())
+        .and_then(|s| mcp_parse_ts(s))
+    {
+        None => true, // tombstoned and no valid updatedAt → drop
+        Some(updated) => updated <= del,
+    }
+}
+
 fn mcp_visible(backup: &BackupDoc) -> Vec<Value> {
     backup
         .tasks
         .iter()
-        .filter(|task| {
-            let id = match task.get("id").and_then(|v| v.as_i64()) {
-                Some(i) => i,
-                None => return false,
-            };
-            let deleted_at = match backup.deleted_tasks.get(&id.to_string()) {
-                Some(s) => s.clone(),
-                None => return true,
-            };
-            let del = match mcp_parse_ts(&deleted_at) {
-                Some(d) => d,
-                None => return true, // unparseable tombstone → keep (app treats as null)
-            };
-            match task
-                .get("updatedAt")
-                .and_then(|v| v.as_str())
-                .and_then(|s| mcp_parse_ts(s))
-            {
-                None => false, // tombstoned and no valid updatedAt → drop
-                Some(updated) => updated > del,
-            }
-        })
+        .filter(|task| !mcp_task_hidden(backup, task))
         .cloned()
         .collect()
+}
+
+/// Actionable "not found": tell the model which ids do exist.
+fn mcp_task_missing(backup: &BackupDoc, id: i64) -> String {
+    let mut ids: Vec<i64> = backup.tasks.iter().filter_map(task_numeric_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.truncate(12);
+    if ids.is_empty() {
+        format!("task {id} not found - there are no tasks.")
+    } else {
+        format!(
+            "task {id} not found. Ids in your list include {ids:?}. \
+             Call milos_list_tasks with status=all to get the right id."
+        )
+    }
+}
+
+/// Tool arguments sometimes arrive using the camelCase names the task JSON
+/// shows (models echo what they read). Map them onto the snake_case names the
+/// handlers expect. Canonical keys win when both forms are present.
+fn mcp_normalize_args(args: &Value) -> Value {
+    const ALIASES: &[(&str, &str)] = &[
+        ("taskId", "id"),
+        ("task_id", "id"),
+        ("remindAt", "remind_at"),
+        ("remindUntil", "remind_until"),
+        ("inProgress", "in_progress"),
+        ("scheduleMode", "schedule_mode"),
+        ("customRepeatEvery", "custom_repeat_every"),
+        ("customRepeatUnit", "custom_repeat_unit"),
+        ("superReminderIntervalMinutes", "super_reminder_interval_minutes"),
+        ("completedSteps", "completed_steps"),
+        ("skillSteps", "skill_steps"),
+        ("skillProgress", "skill_progress"),
+        ("finishNudge", "finish_nudge"),
+    ];
+    let obj = match args.as_object() {
+        Some(o) => o,
+        None => return args.clone(),
+    };
+    let mut out = serde_json::Map::new();
+    for (k, v) in obj {
+        let mut canon: Option<&str> = None;
+        for pair in ALIASES.iter() {
+            let (alias, target) = *pair;
+            if alias == k.as_str() {
+                canon = Some(target);
+            }
+        }
+        if let Some(target) = canon {
+            out.insert(target.to_string(), v.clone());
+        }
+    }
+    for (k, v) in obj {
+        let is_alias = ALIASES.iter().any(|pair| pair.0 == k.as_str());
+        if !is_alias {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    Value::Object(out)
 }
 
 fn mcp_arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
@@ -2828,7 +2920,12 @@ fn mcp_arg_str<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 fn mcp_arg_i64(args: &Value, key: &str) -> Option<i64> {
-    args.get(key).and_then(|v| v.as_i64())
+    match args.get(key)? {
+        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
+        // Models sometimes quote numbers ("12").
+        Value::String(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
+    }
 }
 
 fn mcp_arg_bool(args: &Value, key: &str) -> Option<bool> {
@@ -2919,7 +3016,7 @@ fn mcp_skill_percent(steps: &[Value]) -> i64 {
 fn mcp_next_id(tasks: &[Value]) -> i64 {
     tasks
         .iter()
-        .filter_map(|t| t.get("id").and_then(|v| v.as_i64()))
+        .filter_map(task_numeric_id)
         .max()
         .unwrap_or(0)
         + 1
@@ -3276,14 +3373,14 @@ async fn mcp_update_task(
     let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
     let mut backup = mcp_load(state, &auth.user_id).await?;
 
-    if backup.deleted_tasks.contains_key(&id.to_string()) {
-        return Err(format!("task {id} was deleted"));
-    }
     let idx = backup
         .tasks
         .iter()
-        .position(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id))
-        .ok_or_else(|| format!("task {id} not found"))?;
+        .position(|t| task_numeric_id(t) == Some(id))
+        .ok_or_else(|| mcp_task_missing(&backup, id))?;
+    if mcp_task_hidden(&backup, &backup.tasks[idx]) {
+        return Err(format!("task {id} was deleted"));
+    }
     let task = backup.tasks[idx]
         .as_object_mut()
         .ok_or_else(|| "stored task is malformed".to_string())?;
@@ -3426,7 +3523,13 @@ async fn mcp_update_task(
     }
 
     if !changed {
-        return Err("no updatable fields provided".into());
+        return Err(
+            "no updatable fields provided - accepted fields: title, remind_at, remind_until, \
+             importance, repeat, category, schedule_mode, custom_repeat_every, \
+             custom_repeat_unit, super_reminder_interval_minutes, done, failed, in_progress, \
+             steps, completed_steps, skill_steps, skill_progress, nudge, finish_nudge"
+                .into(),
+        );
     }
     task.insert("updatedAt".into(), json!(mcp_now()));
     let updated = Value::Object(task.clone());
@@ -3443,14 +3546,14 @@ async fn mcp_complete_task(
     let done = mcp_arg_bool(args, "done").unwrap_or(true);
     let mut backup = mcp_load(state, &auth.user_id).await?;
 
-    if backup.deleted_tasks.contains_key(&id.to_string()) {
-        return Err(format!("task {id} was deleted"));
-    }
     let idx = backup
         .tasks
         .iter()
-        .position(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id))
-        .ok_or_else(|| format!("task {id} not found"))?;
+        .position(|t| task_numeric_id(t) == Some(id))
+        .ok_or_else(|| mcp_task_missing(&backup, id))?;
+    if mcp_task_hidden(&backup, &backup.tasks[idx]) {
+        return Err(format!("task {id} was deleted"));
+    }
     let task = backup.tasks[idx]
         .as_object_mut()
         .ok_or_else(|| "stored task is malformed".to_string())?;
@@ -3475,12 +3578,9 @@ async fn mcp_delete_task(
 ) -> Result<String, String> {
     let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
     let mut backup = mcp_load(state, &auth.user_id).await?;
-    let existed = backup
-        .tasks
-        .iter()
-        .any(|t| t.get("id").and_then(|v| v.as_i64()) == Some(id));
+    let existed = backup.tasks.iter().any(|t| task_numeric_id(t) == Some(id));
     if !existed && !backup.deleted_tasks.contains_key(&id.to_string()) {
-        return Err(format!("task {id} not found"));
+        return Err(mcp_task_missing(&backup, id));
     }
     // Tombstone (what the app's reconcile consumes) + drop it from the array.
     backup
@@ -3806,6 +3906,65 @@ mod mcp_tests {
         assert_eq!(counts["pending"], 1);
         assert_eq!(counts["done"], 1);
         assert_eq!(counts["failed"], 1);
+    }
+
+    #[test]
+    fn arg_i64_accepts_strings_and_floats() {
+        assert_eq!(mcp_arg_i64(&json!({"id": 7}), "id"), Some(7));
+        assert_eq!(mcp_arg_i64(&json!({"id": "7"}), "id"), Some(7));
+        assert_eq!(mcp_arg_i64(&json!({"id": 7.0}), "id"), Some(7));
+        assert_eq!(mcp_arg_i64(&json!({}), "id"), None);
+        assert_eq!(mcp_arg_i64(&json!({"id": "abc"}), "id"), None);
+    }
+
+    #[test]
+    fn normalize_maps_camel_case_args() {
+        let out = mcp_normalize_args(&json!({
+            "taskId": "12",
+            "remindAt": "2026-12-22T18:30:00Z",
+            "inProgress": true,
+            "title": "ok"
+        }));
+        assert_eq!(out["id"], json!("12"));
+        assert_eq!(out["remind_at"], json!("2026-12-22T18:30:00Z"));
+        assert_eq!(out["in_progress"], json!(true));
+        assert_eq!(out["title"], json!("ok"));
+        // canonical snake_case key wins when both forms are sent
+        let both = mcp_normalize_args(&json!({"remindAt": "a", "remind_at": "b"}));
+        assert_eq!(both["remind_at"], json!("b"));
+    }
+
+    #[test]
+    fn stale_tombstone_does_not_hide_a_live_task() {
+        let t = task_json(5, "2026-12-22T09:00:00.000Z", Some("2026-12-20T10:00:00.000Z"));
+        // tombstone older than updatedAt -> task is alive (reads and writes agree)
+        let alive = backup_with(
+            vec![t.clone()],
+            HashMap::from([("5".to_string(), "2026-12-19T00:00:00.000Z".to_string())]),
+        );
+        assert!(!mcp_task_hidden(&alive, &t));
+        assert_eq!(mcp_visible(&alive).len(), 1);
+        // tombstone newer than updatedAt -> hidden
+        let dead = backup_with(
+            vec![t.clone()],
+            HashMap::from([("5".to_string(), "2026-12-21T00:00:00.000Z".to_string())]),
+        );
+        assert!(mcp_task_hidden(&dead, &t));
+        assert!(mcp_visible(&dead).is_empty());
+        // string id still resolves numerically
+        let mut s = t.clone();
+        s["id"] = json!("5");
+        assert_eq!(task_numeric_id(&s), Some(5));
+    }
+
+    #[test]
+    fn parse_ts_accepts_common_shapes() {
+        assert!(mcp_parse_ts("2026-12-22T18:30:00Z").is_some());
+        assert!(mcp_parse_ts("2026-12-22T18:30:00+01:00").is_some());
+        assert!(mcp_parse_ts("2026-12-22T18:30").is_some());
+        assert!(mcp_parse_ts("2026-12-22 18:30").is_some());
+        assert!(mcp_parse_ts("2026-12-22T18:30:00").is_some());
+        assert!(mcp_parse_ts("not a time").is_none());
     }
 }
 
