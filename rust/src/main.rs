@@ -2630,7 +2630,8 @@ fn mcp_parse_ts(s: &str) -> Option<OffsetDateTime> {
         return Some(t);
     }
     if clean.len() == 16 {
-        return OffsetDateTime::parse(&format!("{clean}:00"), &Rfc3339).ok();
+        // no seconds and no offset yet -> seconds precision, UTC
+        return OffsetDateTime::parse(&format!("{clean}:00Z"), &Rfc3339).ok();
     }
     if clean.len() == 19 {
         return OffsetDateTime::parse(&format!("{clean}Z"), &Rfc3339).ok();
