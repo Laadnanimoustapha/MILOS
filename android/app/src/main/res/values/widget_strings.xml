@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in the Android widget picker under each widget name. -->
+    <string name="w_task_list_name">Tasks</string>
+    <string name="w_task_list_desc">Today\'s tasks with completion state. Tap to open MILOS.</string>
+
+    <string name="w_prayers_name">Prayers</string>
+    <string name="w_prayers_desc">Track the five daily prayers. Tap a circle to check one off.</string>
+
+    <string name="w_streak_name">Streak</string>
+    <string name="w_streak_desc">Your current streak and this week\'s consistency.</string>
+
+    <string name="w_progress_name">Daily progress</string>
+    <string name="w_progress_desc">Completion percentage with a 7-day history bar.</string>
+
+    <string name="w_focus_name">Focus task</string>
+    <string name="w_focus_desc">The next thing that matters, with its time window.</string>
+
+    <string name="w_open_app">Open MILOS</string>
+    <string name="w_empty_tasks">Nothing added yet</string>
+    <string name="w_empty_prayers">Tap to start</string>
+    <string name="w_all_done">All five checked</string>
+    <string name="w_no_focus">Nothing waiting.</string>
+    <string name="w_check">DONE</string>
+
+    <!-- English names used by the prayer widget cells. The Arabic app uses
+         the Arabic table written from Dart (prayer_names widget key). -->
+    <string-array name="w_prayer_names">
+        <item>Fajr</item>
+        <item>Dhuhr</item>
+        <item>Asr</item>
+        <item>Maghrib</item>
+        <item>Isha</item>
+    </string-array>
+</resources>
