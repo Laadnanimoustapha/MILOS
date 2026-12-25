@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget palette mirrors lib/app_theme.dart (designe.md tokens). -->
+    <color name="w_paper">#F5F2E9</color>
+    <color name="w_ink">#141414</color>
+    <color name="w_card">#1E1E1E</color>
+    <color name="w_teal">#18BFAE</color>
+    <color name="w_teal_deep">#0E3B37</color>
+    <color name="w_teal_ink">#0A6B60</color>
+    <color name="w_teal_soft">#D9F5F2</color>
+    <color name="w_amber">#E8951E</color>
+    <color name="w_amber_deep">#4A3410</color>
+    <color name="w_muted">#5E5A52</color>
+    <color name="w_on_dark">#A8A8A8</color>
+    <color name="w_border">#E2DDD0</color>
+    <color name="w_danger">#E74C3C</color>
+
+    <!-- Transparent launcher-shaped background: the OS applies its own mask. -->
+    <color name="w_transparent">#0000</color>
+</resources>
