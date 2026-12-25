@@ -22,6 +22,7 @@ import 'task_list_widgets.dart';
 import 'task_store.dart';
 import 'ui_kit.dart';
 import 'update_service.dart';
+import 'widget_service.dart';
 
 const _teal = kTeal;
 const _ink = kInk;
@@ -139,6 +140,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
         });
       }
     } catch (_) {}
+    // Prayers and habits feed the widget bucket too.
+    unawaited(WidgetService.refreshAll());
   }
 
   Future<void> _completeNextPrayer() async {
@@ -233,6 +236,9 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
   /// Reloads tasks from disk and refreshes the UI + reminder schedule.
   /// Called after any notification action fires while the app is in the foreground.
   Future<void> _reloadFromStorage() async {
+    // Taps made on the home screen widget while MILOS was closed are queued
+    // natively; apply them before the UI reloads so the screen reflects them.
+    unawaited(WidgetService.drainPendingActions());
     try {
       final fresh = await _store.load();
       if (!mounted) return;
@@ -298,6 +304,8 @@ class _TodayPageState extends State<TodayPage> with WidgetsBindingObserver {
       await _store.save(_tasks);
       SyncService.syncNow();
     } catch (_) {}
+    // Keep the home screen widgets in step with what the UI just saved.
+    unawaited(WidgetService.refreshAll());
   }
 
   Future<void> _markFailed(Task task) async {
