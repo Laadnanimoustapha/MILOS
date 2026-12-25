@@ -53,6 +53,75 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+
+        <!-- ── Home screen widgets ─────────────────────────────────────────
+             Each provider is what the Android widget picker lists. The
+             Dart side (lib/widget_service.dart) pushes data and calls
+             HomeWidget.updateWidget(name: ...) to refresh them. -->
+        <receiver
+            android:name=".widgets.TaskListWidget"
+            android:exported="true"
+            android:label="@string/w_task_list_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_task_list_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.PrayersWidget"
+            android:exported="true"
+            android:label="@string/w_prayers_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_prayers_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.StreakWidget"
+            android:exported="true"
+            android:label="@string/w_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_streak_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.ProgressWidget"
+            android:exported="true"
+            android:label="@string/w_progress_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_progress_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.FocusWidget"
+            android:exported="true"
+            android:label="@string/w_focus_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/w_focus_info" />
+        </receiver>
+
+        <!-- Receives taps on widget buttons that run app logic. -->
+        <receiver
+            android:name=".widgets.MilosWidgetActionReceiver"
+            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
