@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Row Widget — MILOS</title>
+  <style>
+    /* Tokens from lib/app_theme.dart */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --paper: #F5F2E9;
+      --ink: #141414;
+      --card: #1E1E1E;
+      --teal: #18BFAE;
+      --tealInk: #0A6B60;
+      --tealSoft: #D9F5F2;
+      --amber: #E8951E;
+      --amberDeep: #4A3410;
+      --muted: #5E5A52;
+      --border: #E2DDD0;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: var(--ink);
+      font-family: 'Roboto', -apple-system, 'Segoe UI', sans-serif;
+      padding: 20px;
+    }
+
+    .widget {
+      background: var(--paper);
+      border-radius: 20px;
+      padding: 20px;
+      width: 100%;
+      max-width: 340px;
+      border-top: 5px solid var(--teal);
+    }
+
+    .label {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      font-weight: 700;
+      color: var(--tealInk);
+      margin-bottom: 14px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .check {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      flex: 0 0 auto;
+      border: 1.5px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .check.done {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: var(--ink);
+    }
+
+    .body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.2;
+    }
+
+    .title.strike {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .8px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .p-normal {
+      background: var(--tealSoft);
+      color: var(--tealInk);
+    }
+
+    .p-nec {
+      background: #DCEAF0;
+      color: #2A6A80;
+    }
+
+    .p-super {
+      background: #FDEBCB;
+      color: var(--amberDeep);
+    }
+
+    .time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="widget">
+    <div class="label">TODAY · 3 TASKS</div>
+
+    <div class="row">
+      <div class="check done">✓</div>
+      <div class="body">
+        <div class="title strike">Morning walk</div>
+        <div class="sub">Done 7:10 AM</div>
+      </div>
+      <div class="pill p-normal">NORMAL</div>
+    </div>
+
+    <div class="row">
+      <div class="check">✓</div>
+      <div class="body">
+        <div class="title">Review proposal</div>
+        <div class="sub">9:00 — 10:30 · daily</div>
+      </div>
+      <div class="pill p-super">HIGH</div>
+    </div>
+
+    <div class="row">
+      <div class="check">✓</div>
+      <div class="body">
+        <div class="title">Call the bank</div>
+        <div class="sub">14:00 · 1 time</div>
+      </div>
+      <div class="pill p-nec">IMPORTANT</div>
+    </div>
+  </div>
+</body>
+
+</html>
