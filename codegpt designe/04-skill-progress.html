@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Skill Progress Widget — MILOS</title>
+  <style>
+    /* SkillStep + effectiveSkillProgress from task.dart / add_skill_sheet.dart */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --paper: #F5F2E9;
+      --ink: #141414;
+      --card: #1E1E1E;
+      --teal: #18BFAE;
+      --tealInk: #0A6B60;
+      --tealSoft: #D9F5F2;
+      --amber: #E8951E;
+      --muted: #5E5A52;
+      --border: #E2DDD0;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #4A3410;
+      font-family: 'Roboto', -apple-system, 'Segoe UI', sans-serif;
+      padding: 20px;
+    }
+
+    .widget {
+      background: var(--paper);
+      border-radius: 20px;
+      padding: 22px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 16px;
+    }
+
+    .label {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      font-weight: 700;
+      color: var(--tealInk);
+    }
+
+    .pct {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .skill {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -.3px;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .steps {
+      margin-top: 16px;
+    }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .step:last-child {
+      border-bottom: none;
+    }
+
+    .mark {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--tealSoft);
+      color: var(--tealInk);
+    }
+
+    .step.done .mark {
+      background: var(--teal);
+      color: var(--ink);
+    }
+
+    .step.cur .mark {
+      background: var(--amber);
+      color: var(--ink);
+    }
+
+    .st {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      flex: 1;
+    }
+
+    .step.done .st {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .dt {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-top: 14px;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 50%;
+      background: var(--teal);
+    }
+  </style>
+</head>
+
+<body>
+  <div class="widget">
+    <div class="head">
+      <div>
+        <div class="label">LEARNING</div>
+        <div class="skill">Flutter Advanced</div>
+        <div class="sub">4 of 8 steps done</div>
+      </div>
+      <div class="pct">50%</div>
+    </div>
+
+    <div class="steps">
+      <div class="step done">
+        <div class="mark">✓</div>
+        <div class="st">State management</div>
+        <div class="dt">Dec 20</div>
+      </div>
+      <div class="step done">
+        <div class="mark">✓</div>
+        <div class="st">Navigations</div>
+        <div class="dt">Dec 22</div>
+      </div>
+      <div class="step cur">
+        <div class="mark">›</div>
+        <div class="st">Custom painters</div>
+        <div class="dt">Dec 25</div>
+      </div>
+      <div class="step">
+        <div class="mark">4</div>
+        <div class="st">Isolates</div>
+        <div class="dt">Dec 27</div>
+      </div>
+    </div>
+
+    <div class="track">
+      <div class="fill"></div>
+    </div>
+  </div>
+</body>
+
+</html>
