@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
 import com.example.milos.R
-import es.antonborri.home_widget.HomeWidgetPlugin
 
 /**
  * Streak widget — flame tile, big count, seven day circles.
@@ -21,10 +20,10 @@ class StreakWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = HomeWidgetPlugin.getData(context)
-        val count = data.getInt("streak_count", 0)
-        val days = parseFlags(data.getString("streak_days").orFallback(""))
-        val today = data.getInt("streak_today", -1)
+        val data = widgetData(context)
+        val count = num(data, "streak_count")
+        val days = parseFlags(str(data, "streak_days"))
+        val today = num(data, "streak_today", -1)
 
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.w_streak)
