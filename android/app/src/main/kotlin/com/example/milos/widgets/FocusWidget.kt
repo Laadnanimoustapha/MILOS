@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.widget.RemoteViews
 import com.example.milos.R
-import es.antonborri.home_widget.HomeWidgetPlugin
 
 /**
  * Focus task widget — the single most important thing right now.
@@ -22,8 +21,8 @@ class FocusWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = HomeWidgetPlugin.getData(context)
-        val title = data.getString("focus_title").orFallback("")
+        val data = widgetData(context)
+        val title = str(data, "focus_title")
 
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.w_focus)
@@ -37,15 +36,15 @@ class FocusWidget : MilosWidgetProvider() {
                 views.setTextViewText(R.id.w_fc_title, clipText(title, 60))
                 views.setTextViewText(
                     R.id.w_fc_window,
-                    data.getString("focus_window").orFallback(""),
+                    str(data, "focus_window"),
                 )
                 views.setTextViewText(
                     R.id.w_fc_meta,
-                    data.getString("focus_meta").orFallback(""),
+                    str(data, "focus_meta"),
                 )
                 views.setViewVisibility(R.id.w_fc_done, android.view.View.VISIBLE)
 
-                val taskId = data.getString("focus_id").orFallback("")
+                val taskId = str(data, "focus_id")
                 views.setOnClickPendingIntent(
                     R.id.w_fc_done,
                     if (taskId.isEmpty()) {
