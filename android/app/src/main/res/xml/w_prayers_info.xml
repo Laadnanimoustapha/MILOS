@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Prayer tracker: 2x1. Five daily prayers, tap the next one to check it. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:maxResizeWidth="320dp"
+    android:maxResizeHeight="250dp"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/w_prayers"
+    android:previewLayout="@layout/w_prayers"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/w_prayers_desc"
+    android:previewImage="@mipmap/ic_launcher" />
