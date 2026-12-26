@@ -2,7 +2,6 @@ package com.example.milos.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.milos.R
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -43,10 +42,10 @@ class ProgressWidget : MilosWidgetProvider() {
             views.setTextViewText(R.id.w_pg_done, done.toString())
             views.setTextViewText(R.id.w_pg_left, (total - done).coerceAtLeast(0).toString())
             views.setTextViewText(R.id.w_pg_streak, data.getInt("progress_streak", 0).toString())
-            views.setTextViewText(R.id.w_pg_note, data.getString("progress_note").orDefault(""))
+            views.setTextViewText(R.id.w_pg_note, data.getString("progress_note").orFallback(""))
 
             views.removeAllViews(R.id.w_pg_days)
-            val days = parseFlags(data.getString("progress_days").orDefault(""))
+            val days = parseFlags(data.getString("progress_days").orFallback(""))
             val today = data.getInt("progress_today", -1)
             days.forEachIndexed { index, value ->
                 views.addView(R.id.w_pg_days, WidgetCells.day(context, index, value, index == today))
