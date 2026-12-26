@@ -2,17 +2,18 @@ package com.example.milos.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.view.View
 import android.widget.RemoteViews
 import com.example.milos.R
 
 /**
- * Streak widget (design phone 04, ink panel): flame tile, big count,
- * this-week bar and the seven day dots. Today keeps the ink ring;
- * done days are teal with a check.
+ * Streak widget (design 03-streak, ink card): flame tile, big count
+ * with "DAYS STRONG" under it, seven letter dots for the current
+ * week (done = teal circle with a check, today = teal ring with its
+ * letter, future = dark circle with its letter) and a foot line.
  *
  * Keys (written by lib/home_widgets.dart):
- *   sk_header, sk_count (Int), sk_best_text,
- *   sk_pct (Int: count as a share of the best streak, 0..100),
+ *   sk_header, sk_count (Int), sk_foot
  *   sk_today (Int 0=Mon..6=Sun), sk_day_N (Int 0/1) for N in 0..6
  */
 class StreakWidget : MilosWidgetProvider() {
@@ -33,13 +34,8 @@ class StreakWidget : MilosWidgetProvider() {
                 views.setTextViewText(R.id.hw_sk_header, it)
             }
             views.setTextViewText(R.id.hw_sk_count, num(prefs, "sk_count").toString())
-
-            val best = str(prefs, "sk_best_text")
-            if (best.isEmpty()) {
-                views.setViewVisibility(R.id.hw_sk_best, android.view.View.GONE)
-            } else {
-                views.setViewVisibility(R.id.hw_sk_best, android.view.View.VISIBLE)
-                views.setTextViewText(R.id.hw_sk_best, clip(best, 56))
+            str(prefs, "sk_days_label").takeIf { it.isNotEmpty() }?.let {
+                views.setTextViewText(R.id.hw_sk_days_label, it)
             }
 
             for (slot in 0 until DAYS) {
@@ -51,9 +47,9 @@ class StreakWidget : MilosWidgetProvider() {
                         views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
                     }
                     slot == today -> {
-                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_next)
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_dot_today)
                         views.setTextViewText(dots[slot], LETTERS[slot])
-                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_teal))
                     }
                     else -> {
                         views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_dark)
@@ -63,12 +59,11 @@ class StreakWidget : MilosWidgetProvider() {
                 }
             }
 
-            views.setProgressBar(
-                R.id.hw_sk_bar,
-                100,
-                num(prefs, "sk_pct").coerceIn(0, 100),
-                false,
+            views.setTextViewText(
+                R.id.hw_sk_foot,
+                clip(str(prefs, "sk_foot", "Finish today's tasks to keep it."), 64),
             )
+            views.setViewVisibility(R.id.hw_sk_best, View.GONE)
             views.setOnClickPendingIntent(R.id.hw_sk_root, open)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="170dp"
+    android:minHeight="220dp"
+    android:minResizeWidth="150dp"
+    android:minResizeHeight="180dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="3"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/hw_evening"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/hw_evening_desc"
+    android:previewImage="@mipmap/ic_launcher" />

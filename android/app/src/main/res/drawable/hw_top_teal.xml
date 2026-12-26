@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teal top strip for the Tasks card (design 01 border-top), with the
+     top corners rounded to follow the card surface. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/hw_teal" />
+    <corners android:topLeftRadius="20dp" android:topRightRadius="20dp" />
+</shape>

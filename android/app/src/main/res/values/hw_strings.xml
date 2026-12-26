@@ -21,6 +21,12 @@
     <string name="hw_progress_name">Daily Progress</string>
     <string name="hw_progress_desc">How much of today is done, and your streak.</string>
 
+    <string name="hw_evening_name">Evening Close</string>
+    <string name="hw_evening_desc">Today\'s finished and slipped counts, tomorrow\'s one thing.</string>
+
+    <string name="hw_overdue_name">Overdue Tasks</string>
+    <string name="hw_overdue_desc">Overdue tasks with Move to Today buttons.</string>
+
     <string name="hw_today_tasks_fallback">TODAY</string>
     <string name="hw_prayers_fallback">PRAYERS TODAY</string>
     <string name="hw_check">DONE</string>

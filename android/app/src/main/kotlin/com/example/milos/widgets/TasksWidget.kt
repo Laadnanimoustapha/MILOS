@@ -2,20 +2,24 @@ package com.example.milos.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.Paint
 import android.view.View
 import android.widget.RemoteViews
 import com.example.milos.R
 
 /**
- * Today's Tasks widget (design phone 02, cream card): up to three of
- * today's tasks with a check circle, time line and importance pill,
- * plus the day progress bar.
+ * Today's Tasks widget (design 01-task-row, cream card with a teal
+ * top strip): up to three of today's tasks with a circular check,
+ * title (struck through when done), time line and importance pill.
  *
  * Keys (written by lib/home_widgets.dart), for rows 0..2:
- *   tk_header, tk_pct (Int)
+ *   tk_header, tk_pct (Int), tk_total (Int), tk_done_count (Int),
+ *   tk_empty_text
  *   tk_title_N, tk_sub_N, tk_pill_N, tk_imp_N ("normal"|"important"|"high"),
  *   tk_done_N (Int 0/1), tk_id_N
- * Tapping a check circle queues a "completeTask" action.
+ * Tapping a row or its check circle queues a "completeTask" action;
+ * WidgetActionReceiver marks the row done in the widget immediately,
+ * and Dart applies the same change to the real store on next open.
  */
 class TasksWidget : MilosWidgetProvider() {
 
@@ -36,13 +40,12 @@ class TasksWidget : MilosWidgetProvider() {
             var anyRowShown = false
             for (slot in 0 until ROWS) {
                 val title = str(prefs, "tk_title_$slot")
-                val rowId = rowIds[slot]
                 if (title.isEmpty()) {
-                    views.setViewVisibility(rowId, View.GONE)
+                    views.setViewVisibility(rowIds[slot], View.GONE)
                     continue
                 }
                 anyRowShown = true
-                views.setViewVisibility(rowId, View.VISIBLE)
+                views.setViewVisibility(rowIds[slot], View.VISIBLE)
 
                 val done = num(prefs, "tk_done_$slot") != 0
                 views.setTextViewText(titles[slot], clip(title, 42))
@@ -51,6 +54,12 @@ class TasksWidget : MilosWidgetProvider() {
                     titles[slot],
                     "setTextColor",
                     color(context, if (done) R.color.hw_muted else R.color.hw_ink),
+                )
+                views.setInt(
+                    titles[slot],
+                    "setPaintFlags",
+                    Paint.ANTI_ALIAS_FLAG or
+                        (if (done) Paint.STRIKE_THRU_TEXT_FLAG else 0),
                 )
 
                 views.setTextViewText(checks[slot], if (done) "✓" else "")
@@ -68,7 +77,7 @@ class TasksWidget : MilosWidgetProvider() {
                     views.setViewVisibility(pills[slot], View.VISIBLE)
                     views.setTextViewText(pills[slot], pill)
                     val (bg, fg) = when (str(prefs, "tk_imp_$slot")) {
-                        "high" -> R.drawable.hw_pill_high to R.color.hw_amber
+                        "high" -> R.drawable.hw_pill_high to R.color.hw_amber_deep
                         "important" -> R.drawable.hw_pill_important to R.color.hw_pill_blue_ink
                         else -> R.drawable.hw_pill_normal to R.color.hw_teal_ink
                     }
@@ -76,22 +85,33 @@ class TasksWidget : MilosWidgetProvider() {
                     views.setInt(pills[slot], "setTextColor", color(context, fg))
                 }
 
-                views.setOnClickPendingIntent(
-                    checks[slot],
-                    if (done) {
-                        openAppIntent(context, appWidgetId * 100 + slot)
-                    } else {
-                        actionIntent(
-                            context,
-                            appWidgetId,
-                            slot,
-                            "completeTask",
-                            str(prefs, "tk_id_$slot"),
-                        )
-                    },
-                )
-                views.setOnClickPendingIntent(titles[slot], open)
+                val tap = if (done) {
+                    openAppIntent(context, appWidgetId * 100 + slot)
+                } else {
+                    actionIntent(
+                        context,
+                        appWidgetId,
+                        slot,
+                        "completeTask",
+                        str(prefs, "tk_id_$slot"),
+                    )
+                }
+                views.setOnClickPendingIntent(checks[slot], tap)
+                views.setOnClickPendingIntent(rowIds[slot], tap)
             }
+
+            // Dividers only make sense between two visible rows.
+            val row0Shown = str(prefs, "tk_title_0").isNotEmpty()
+            val row1Shown = str(prefs, "tk_title_1").isNotEmpty()
+            val row2Shown = str(prefs, "tk_title_2").isNotEmpty()
+            views.setViewVisibility(
+                R.id.hw_tk_div0,
+                if (row0Shown && row1Shown) View.VISIBLE else View.GONE,
+            )
+            views.setViewVisibility(
+                R.id.hw_tk_div1,
+                if (row1Shown && row2Shown) View.VISIBLE else View.GONE,
+            )
 
             if (anyRowShown) {
                 views.setViewVisibility(R.id.hw_tk_empty, View.GONE)
@@ -103,14 +123,7 @@ class TasksWidget : MilosWidgetProvider() {
                 )
             }
 
-            views.setProgressBar(
-                R.id.hw_tk_bar,
-                100,
-                num(prefs, "tk_pct").coerceIn(0, 100),
-                false,
-            )
             views.setOnClickPendingIntent(R.id.hw_tk_root, open)
-            views.setOnClickPendingIntent(R.id.hw_tk_link, open)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }

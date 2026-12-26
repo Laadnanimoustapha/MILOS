@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- HIGH pill: soft amber fill (design 01 #FDEBCB). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/hw_amber_deep" />
+    <solid android:color="@color/hw_pill_high_bg" />
     <corners android:radius="999dp" />
 </shape>

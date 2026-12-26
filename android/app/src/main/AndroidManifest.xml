@@ -130,7 +130,33 @@
                 android:resource="@xml/hw_progress_info" />
         </receiver>
 
-        <!-- Queues taps from widget buttons (task check, prayer circle). -->
+        <receiver
+            android:name=".widgets.EveningWidget"
+            android:exported="true"
+            android:label="@string/hw_evening_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hw_evening_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.OverdueWidget"
+            android:exported="true"
+            android:label="@string/hw_overdue_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hw_overdue_info" />
+        </receiver>
+
+        <!-- Applies taps from widget buttons in the widget itself
+             (task check, prayer pillar, overdue move) and queues them
+             for the Dart stores. -->
         <receiver
             android:name=".widgets.WidgetActionReceiver"
             android:exported="false" />
