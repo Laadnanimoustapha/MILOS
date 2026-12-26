@@ -11,7 +11,7 @@ import com.example.milos.R
  */
 object WidgetCells {
 
-    private const val LETTERS = charArrayOf('M', 'T', 'W', 'T', 'F', 'S', 'S')
+    private val LETTERS = charArrayOf('M', 'T', 'W', 'T', 'F', 'S', 'S')
 
     fun day(context: Context, index: Int, done: Int, isToday: Boolean): RemoteViews =
         RemoteViews(context.packageName, R.layout.w_cell_day).apply {
@@ -21,7 +21,10 @@ object WidgetCells {
                 else -> R.drawable.w_dot_dark
             }
             setInt(R.id.w_d_dot, "setBackgroundResource", background)
-            setTextViewText(R.id.w_d_dot, if (done > 0) "✓" else LETTERS[index.coerceIn(0, 6)])
+            setTextViewText(
+                R.id.w_d_dot,
+                if (done > 0) "✓" else LETTERS[index.coerceIn(0, LETTERS.size - 1)].toString(),
+            )
             setInt(
                 R.id.w_d_dot,
                 "setTextColor",
