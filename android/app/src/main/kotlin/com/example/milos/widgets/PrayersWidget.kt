@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.milos.R
-import es.antonborri.home_widget.HomeWidgetPlugin
 
 /**
  * Prayers widget — the five daily prayers as tappable circles.
@@ -25,8 +24,8 @@ class PrayersWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = HomeWidgetPlugin.getData(context)
-        val counts = parseCounts(data.getString("prayers_counts").orFallback(""))
+        val data = widgetData(context)
+        val counts = parseCounts(str(data, "prayers_counts"))
         val count = counts.count { it > 0 }
 
         for (appWidgetId in appWidgetIds) {
@@ -42,7 +41,7 @@ class PrayersWidget : MilosWidgetProvider() {
             views.setTextViewText(R.id.w_pr_count, "$count/$PRAYER_COUNT")
             views.setTextViewText(
                 R.id.w_pr_next,
-                clipText(data.getString("prayers_note").orFallback(""), 40),
+                clipText(str(data, "prayers_note"), 40),
             )
 
             // Tapping anywhere else opens the app.
