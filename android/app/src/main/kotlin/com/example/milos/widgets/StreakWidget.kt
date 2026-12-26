@@ -11,7 +11,8 @@ import com.example.milos.R
  * done days are teal with a check.
  *
  * Keys (written by lib/home_widgets.dart):
- *   sk_header, sk_count (Int), sk_pct (Int: done days this week, 0..100),
+ *   sk_header, sk_count (Int), sk_best_text,
+ *   sk_pct (Int: count as a share of the best streak, 0..100),
  *   sk_today (Int 0=Mon..6=Sun), sk_day_N (Int 0/1) for N in 0..6
  */
 class StreakWidget : MilosWidgetProvider() {
@@ -32,6 +33,14 @@ class StreakWidget : MilosWidgetProvider() {
                 views.setTextViewText(R.id.hw_sk_header, it)
             }
             views.setTextViewText(R.id.hw_sk_count, num(prefs, "sk_count").toString())
+
+            val best = str(prefs, "sk_best_text")
+            if (best.isEmpty()) {
+                views.setViewVisibility(R.id.hw_sk_best, android.view.View.GONE)
+            } else {
+                views.setViewVisibility(R.id.hw_sk_best, android.view.View.VISIBLE)
+                views.setTextViewText(R.id.hw_sk_best, clip(best, 56))
+            }
 
             for (slot in 0 until DAYS) {
                 val done = num(prefs, "sk_day_$slot") != 0

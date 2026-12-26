@@ -39,12 +39,21 @@ class SkillWidget : MilosWidgetProvider() {
             }
             views.setTextViewText(R.id.hw_sl_pct, "${num(prefs, "sl_pct").coerceIn(0, 100)}%")
 
+            // At short placed heights show three steps instead of
+            // clipping the fourth row and the bar out of the card.
+            val maxHeightDp = appWidgetManager
+                .getAppWidgetOptions(appWidgetId)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, Int.MAX_VALUE)
+            val visibleRows = if (maxHeightDp < 205) 3 else ROWS
+            var anyStepShown = false
+
             for (slot in 0 until ROWS) {
                 val title = str(prefs, "sl_step_title_$slot")
-                if (title.isEmpty()) {
+                if (title.isEmpty() || slot >= visibleRows) {
                     views.setViewVisibility(rows[slot], View.GONE)
                     continue
                 }
+                anyStepShown = true
                 views.setViewVisibility(rows[slot], View.VISIBLE)
                 views.setTextViewText(titles[slot], clip(title, 42))
                 views.setTextViewText(dates[slot], str(prefs, "sl_step_date_$slot"))
@@ -71,6 +80,18 @@ class SkillWidget : MilosWidgetProvider() {
                 views.setInt(marks[slot], "setBackgroundResource", bg)
                 views.setInt(marks[slot], "setTextColor", color(context, markColor))
                 views.setInt(titles[slot], "setTextColor", color(context, titleColor))
+            }
+
+            // No steps (no skill yet): show the empty-state line in
+            // place of the step rows instead of a bare empty card.
+            if (anyStepShown) {
+                views.setViewVisibility(R.id.hw_sl_empty, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.hw_sl_empty, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.hw_sl_empty,
+                    clip(str(prefs, "sl_empty_text"), 90),
+                )
             }
 
             views.setProgressBar(
