@@ -1,11 +1,11 @@
-package com.example.milos
+package com.example.milos.widgets
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
+import com.example.milos.MainActivity
 import es.antonborri.home_widget.HomeWidgetPlugin
 
 /**
@@ -19,6 +19,17 @@ import es.antonborri.home_widget.HomeWidgetPlugin
 abstract class MilosWidgetProvider : AppWidgetProvider() {
 
     companion object {
+        /** Delimiter for the pending-action queue; must match Dart. */
+        const val SEP = "§"
+
+        /** String fallback helper, so a widget never renders blank. */
+        fun String?.orFallback(fallback: String): String =
+            if (this.isNullOrBlank()) fallback else this
+
+        /** Clips a label to [max] characters for single-line widget text. */
+        fun clipText(text: String, max: Int): String =
+            if (text.length <= max) text else text.take(max).trimEnd() + '\u2026'
+
         /** Opens the Flutter app from a widget tap. */
         fun openAppIntent(context: Context, requestCode: Int): PendingIntent {
             val launch = context.packageManager
@@ -51,7 +62,10 @@ abstract class MilosWidgetProvider : AppWidgetProvider() {
                 .setPackage(context.packageName)
                 .setAction(action)
                 .putExtra("widget_action", action)
-                .putStringArrayListExtra("args", args.toList())
+                .putStringArrayListExtra(
+                    "args",
+                    ArrayList(args.toList()),
+                )
             return PendingIntent.getBroadcast(
                 context,
                 requestCode,
@@ -65,19 +79,14 @@ abstract class MilosWidgetProvider : AppWidgetProvider() {
 
     protected fun manager(context: Context) = AppWidgetManager.getInstance(context)
 
-    /** Safe string read with a fallback so a widget never renders blank. */
-    protected fun String?.orDefault(fallback: String) =
-        if (this.isNullOrBlank()) fallback else this
+    /** Reads a string from the widget bucket with a fallback. */
+    protected fun str(data: android.content.SharedPreferences, key: String): String =
+        data.getString(key).orFallback("")
 
-    /** Trims to [max] characters on a word boundary where possible. */
-    protected fun clip(text: String, max: Int): String =
-        if (text.length <= max) text else text.take(max).trimEnd() + "…"
-
-    protected fun refreshAll(context: Context) {
-        val manager = manager(context)
-        val ids = manager.getAppWidgetIds(
-            android.content.ComponentName(context, javaClass),
-        )
-        if (ids.isNotEmpty()) onUpdate(context, manager, ids)
-    }
+    /** Reads an int from the widget bucket with a fallback. */
+    protected fun num(
+        data: android.content.SharedPreferences,
+        key: String,
+        fallback: Int = 0,
+    ): Int = data.getInt(key, fallback)
 }
