@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.milos.R
-import es.antonborri.home_widget.HomeWidgetPlugin
 
 /**
  * Tasks widget — up to three of today's tasks with a completion bar.
@@ -23,11 +22,11 @@ class TaskListWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = HomeWidgetPlugin.getData(context)
-        val label = data.getString("tasks_label").orFallback("TODAY")
-        val raw = data.getString("tasks_rows").orFallback("")
-        val total = data.getInt("tasks_total", 0)
-        val done = data.getInt("tasks_done", 0)
+        val data = widgetData(context)
+        val label = str(data, "tasks_label", "TODAY")
+        val raw = str(data, "tasks_rows")
+        val total = num(data, "tasks_total")
+        val done = num(data, "tasks_done")
 
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.w_task_list)
@@ -58,16 +57,33 @@ class TaskListWidget : MilosWidgetProvider() {
                 }
             }
 
-            views.setViewScaleX(
+            // RemoteViews has no setViewScaleX, so the bar width is chosen from
+            // a small set of pre-made fill drawables. The label carries the
+            // exact counts either way.
+            views.setTextViewText(R.id.w_tl_label, "$label · $done/$total")
+            views.setInt(
                 R.id.w_tl_fill,
-                if (total <= 0) 0.02f else (done.toFloat() / total).coerceIn(0.02f, 1f),
+                "setBackgroundResource",
+                fillFor(done, total),
             )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 
-    /** "1|Title|9:00|42" -> Row. Malformed rows are skipped, never crash. */
+    /** Nearest supported fill level for the progress bar. */
+    private fun fillFor(done: Int, total: Int): Int {
+        if (total <= 0 || done <= 0) return R.drawable.w_fill_0
+        val pct = (done * 100) / total
+        return when {
+            pct >= 75 -> R.drawable.w_fill_100
+            pct >= 50 -> R.drawable.w_fill_75
+            pct >= 25 -> R.drawable.w_fill_50
+            else -> R.drawable.w_fill_25
+        }
+    }
+
+    /** Rows are "§"-separated inside a "|"-separated list. */
     private fun parseRows(raw: String): List<Row> =
         raw.split("|")
             .map { it.trim() }
