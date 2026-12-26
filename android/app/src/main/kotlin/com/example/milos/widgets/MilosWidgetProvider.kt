@@ -79,9 +79,16 @@ abstract class MilosWidgetProvider : AppWidgetProvider() {
 
     protected fun manager(context: Context) = AppWidgetManager.getInstance(context)
 
-    /** Reads a string from the widget bucket with a fallback. */
-    protected fun str(data: android.content.SharedPreferences, key: String): String =
-        data.getString(key).orFallback("")
+    /**
+     * Reads a string from the widget bucket with a fallback. Uses the
+     * two-argument SharedPreferences.getString, which is the overload that
+     * accepts a default value.
+     */
+    protected fun str(
+        data: android.content.SharedPreferences,
+        key: String,
+        fallback: String = "",
+    ): String = data.getString(key, fallback).orFallback(fallback)
 
     /** Reads an int from the widget bucket with a fallback. */
     protected fun num(
