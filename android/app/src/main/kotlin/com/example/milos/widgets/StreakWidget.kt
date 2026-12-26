@@ -2,7 +2,6 @@ package com.example.milos.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.milos.R
 import es.antonborri.home_widget.HomeWidgetPlugin
@@ -24,7 +23,7 @@ class StreakWidget : MilosWidgetProvider() {
     ) {
         val data = HomeWidgetPlugin.getData(context)
         val count = data.getInt("streak_count", 0)
-        val days = parseFlags(data.getString("streak_days").orDefault(""))
+        val days = parseFlags(data.getString("streak_days").orFallback(""))
         val today = data.getInt("streak_today", -1)
 
         for (appWidgetId in appWidgetIds) {
