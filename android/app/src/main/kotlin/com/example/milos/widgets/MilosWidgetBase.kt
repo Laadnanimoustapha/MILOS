@@ -58,6 +58,8 @@ object WidgetUpdater {
         StreakWidget::class.java,
         SkillWidget::class.java,
         ProgressWidget::class.java,
+        EveningWidget::class.java,
+        OverdueWidget::class.java,
     )
 
     fun updateAll(context: Context) {

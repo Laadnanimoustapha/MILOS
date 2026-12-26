@@ -17,6 +17,10 @@
     <color name="hw_border">#E2DDD0</color>
     <color name="hw_pill_blue">#DCEAF0</color>
     <color name="hw_pill_blue_ink">#2A6A80</color>
+    <color name="hw_pill_high_bg">#FDEBCB</color>
+    <color name="hw_glyph_done">#40141414</color>
+    <color name="hw_danger_soft">#FBE3E0</color>
+    <color name="hw_danger">#E74C3C</color>
     <!-- rgba(255,255,255,.18) composited over hw_ink, for tracks on ink. -->
     <color name="hw_track_ink">#3D3D3D</color>
 </resources>

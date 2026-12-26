@@ -10,12 +10,16 @@ import 'task_store.dart';
 /// Feeds the Android home screen widgets in
 /// `android/app/src/main/kotlin/com/example/milos/widgets/`.
 ///
-/// Built from scratch from "codegpt designe/07-widget-set.html"
-/// (phones 01-05). Data is pushed to the native side over a
-/// MethodChannel (see MainActivity.kt) as a flat map of strings and
-/// ints; the Kotlin providers only read that map. Taps made on a
-/// widget while MILOS is closed are queued natively and applied by
-/// [drainActions] on the next foreground resume.
+/// Built from the individual designs in "codegpt designe/"
+/// (01-task-row, 02-prayer-tracker, 03-streak, 04-skill-progress,
+/// 05-evening-close, 06-overdue-rollover) plus the Next Up summary
+/// and Daily Progress cards. Data is pushed to the native side over
+/// a MethodChannel (see MainActivity.kt) as a flat map of strings
+/// and ints; the Kotlin providers only read that map. Taps made on
+/// a widget while MILOS is closed are applied to the widget snapshot
+/// natively at once (visible feedback in place) and also queued;
+/// [drainActions] applies the queued actions to the real stores on
+/// the next foreground resume and re-pushes a fresh snapshot.
 class HomeWidgets {
   HomeWidgets._();
 
@@ -56,6 +60,10 @@ class HomeWidgets {
               await HabitStore.incrementPrayer(HabitStore.prayerNames[index]);
               changed = true;
             }
+          case 'moveTask':
+            changed = await _moveTaskToToday(arg) || changed;
+          case 'moveAllTasks':
+            changed = await _moveAllOverdueToToday() || changed;
         }
       }
       if (changed) await refreshAll(arabic: arabic);
@@ -76,6 +84,59 @@ class HomeWidgets {
     await StreakStore.creditToday();
     return true;
   }
+
+  /// Moves one overdue task to today at its usual time, mirroring
+  /// _rolloverOverdue in today_page.dart.
+  static Future<bool> _moveTaskToToday(String idArg) async {
+    final taskId = int.tryParse(idArg);
+    if (taskId == null) return false;
+    final store = TaskStore();
+    final tasks = await store.load();
+    final index = tasks.indexWhere((t) => t.id == taskId);
+    if (index < 0) return false;
+    final task = tasks[index];
+    if (task.done || task.failed) return false;
+    tasks[index] = _movedToToday(task, DateTime.now());
+    await store.save(tasks);
+    return true;
+  }
+
+  static Future<bool> _moveAllOverdueToToday() async {
+    final now = DateTime.now();
+    final store = TaskStore();
+    final tasks = await store.load();
+    var changed = false;
+    for (var i = 0; i < tasks.length; i++) {
+      final task = tasks[i];
+      if (task.done || task.failed) continue;
+      if (!_isBeforeToday(task.remindAt, now)) continue;
+      tasks[i] = _movedToToday(task, now);
+      changed = true;
+    }
+    if (changed) await store.save(tasks);
+    return changed;
+  }
+
+  static Task _movedToToday(Task task, DateTime now) {
+    final newAt = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      task.remindAt.hour,
+      task.remindAt.minute,
+    );
+    final duration = task.remindUntil.difference(task.remindAt);
+    final newUntil = task.scheduleMode == TaskScheduleMode.fixed
+        ? newAt
+        : newAt.add(duration);
+    return task.copyWith(remindAt: newAt, remindUntil: newUntil);
+  }
+
+  static bool _isBeforeToday(DateTime value, DateTime now) =>
+      value.year < now.year ||
+      (value.year == now.year &&
+          (value.month < now.month ||
+              (value.month == now.month && value.day < now.day)));
 
   static Future<Map<String, Object>> _buildData(bool arabic) async {
     String l(String english, String arabicText) => localized(arabic, english, arabicText);
@@ -112,10 +173,6 @@ class HomeWidgets {
 
     final streak = await StreakStore.loadStreak();
     final weekDots = await StreakStore.currentWeekDots();
-    final bestStreak = _bestStreak(await StreakStore.loadWeekHistory());
-    final weekPct = weekDots.isEmpty
-        ? 0
-        : ((weekDots.where((d) => d).length / weekDots.length) * 100).round();
 
     final habits = await HabitStore.loadCustomHabits();
     HabitItem? nextHabit;
@@ -146,6 +203,34 @@ class HomeWidgets {
           : (currentStep - 2).clamp(0, steps.length - 4);
     }
 
+    final failedToday = todayAll.where((t) => t.failed).length;
+    final tomorrow = DateTime(now.year, now.month, now.day).add(
+      const Duration(days: 1),
+    );
+    final tomorrowPending =
+        tasks
+            .where(
+              (t) =>
+                  !t.done &&
+                  !t.failed &&
+                  t.remindAt.year == tomorrow.year &&
+                  t.remindAt.month == tomorrow.month &&
+                  t.remindAt.day == tomorrow.day,
+            )
+            .toList()
+          ..sort((a, b) => a.remindAt.compareTo(b.remindAt));
+    final tomorrowTask = tomorrowPending.isEmpty ? null : tomorrowPending.first;
+
+    final overdue =
+        tasks.where((t) => !t.done && !t.failed && _isBeforeToday(t.remindAt, now)).toList()
+          ..sort((a, b) {
+            final byDate = a.remindAt.compareTo(b.remindAt);
+            if (byDate != 0) return byDate;
+            return _importanceRank(b.importance).compareTo(
+              _importanceRank(a.importance),
+            );
+          });
+
     final data = <String, Object>{
       // Next Up (phone 01)
       'nu_header': l('NEXT UP', 'القادم'),
@@ -170,6 +255,8 @@ class HomeWidgets {
           : '${l('TODAY', 'اليوم')} · $total '
               '${total == 1 ? l('TASK', 'مهمة') : l('TASKS', 'مهام')}',
       'tk_pct': pct,
+      'tk_total': total,
+      'tk_done_count': doneCount,
       'tk_empty_text': l('Nothing added yet', 'لا شيء بعد'),
 
       // Prayers (phone 03)
@@ -179,16 +266,20 @@ class HomeWidgets {
           ? l('All five checked to close the day.', 'تمت الصلوات الخمس، يومك اكتمل.')
           : '${l('Still waiting:', 'بقي:')} ${pendingPrayers.join(', ')}',
       'pr_pct': prayersDone * 100 ~/ 5,
+      'pr_next_label': l('next', 'التالي'),
 
       // Streak (phone 04)
       'sk_header': l('CURRENT STREAK', 'السلسلة الحالية'),
       'sk_count': streak,
-      'sk_best_text': bestStreak > 0
-          ? '${l('Best streak:', 'أفضل سلسلة:')} ${daysLabel(bestStreak, arabic)}'
-          : '',
-      'sk_pct': bestStreak > 0
-          ? (streak * 100 ~/ bestStreak).clamp(0, 100)
-          : weekPct,
+      'sk_foot': total == 0
+          ? l('Add a task to keep it going.', 'أضف مهمة للحفاظ عليها.')
+          : doneCount >= total
+          ? l('Day complete. Keep it alive.', 'اكتمل اليوم. حافظ عليها.')
+          : l(
+              "Finish today's tasks to keep it.",
+              'أنجز مهام اليوم للحفاظ عليها.',
+            ),
+      'sk_days_label': l('DAYS STRONG', 'أيام متتالية'),
       'sk_today': now.weekday - 1,
 
       // Skill (phone 05)
@@ -229,6 +320,32 @@ class HomeWidgets {
           : doneCount >= total
           ? l('All done. Close the day well.', 'أنجزت كل شيء اليوم.')
           : l('One task at a time.', 'مهمة واحدة في كل مرة.'),
+
+      // Evening Close (design 05)
+      'ev_label': _dateLabel(now, arabic),
+      'ev_title': l('Evening close', 'إغلاق المساء'),
+      'ev_finished': doneCount,
+      'ev_finished_label': l('FINISHED', 'منجزة'),
+      'ev_slipped_label': l('SLIPPED', 'فاتت'),
+      'ev_slipped': failedToday,
+      'ev_tomorrow_label': l("TOMORROW'S ONE THING", 'مهمة الغد الواحدة'),
+      'ev_tomorrow': tomorrowTask == null
+          ? l('Not chosen yet', 'لم تُختر بعد')
+          : _clean(tomorrowTask.title),
+      'ev_button': l('✦ Analyze with Milos', '✦ حلل مع Milos'),
+      'ev_note': l(
+        'Leave a little room for the unexpected.',
+        'اترك مساحة صغيرة لما هو غير متوقع.',
+      ),
+
+      // Overdue rollover (design 06)
+      'od_header': overdue.isEmpty
+          ? l('OVERDUE', 'متأخرة')
+          : '${l('OVERDUE', 'متأخرة')} · ${_monthDay(overdue.first.remindAt, arabic)}',
+      'od_count_text': '${overdue.length}',
+      'od_total': overdue.length,
+      'od_empty_text': l('Nothing overdue. All clear.', 'لا شيء متأخر. كل شيء واضح.'),
+      'od_all_text': l('Move all to Today', 'انقل الكل إلى اليوم'),
     };
 
     for (var slot = 0; slot < 3; slot++) {
@@ -272,6 +389,31 @@ class HomeWidgets {
         }
       } else {
         data['sl_step_title_$slot'] = '';
+      }
+    }
+
+    final todayStart = DateTime(now.year, now.month, now.day);
+    for (var slot = 0; slot < 3; slot++) {
+      if (slot < overdue.length) {
+        final task = overdue[slot];
+        final taskDay = DateTime(
+          task.remindAt.year,
+          task.remindAt.month,
+          task.remindAt.day,
+        );
+        final daysLate = todayStart.difference(taskDay).inDays;
+        final high = task.importance == TaskImportance.superNecessary;
+        data['od_title_$slot'] = _clean(task.title);
+        data['od_sub_$slot'] =
+            (arabic
+                ? '${daysLabel(daysLate, true)} تأخير'
+                : '$daysLate ${daysLate == 1 ? 'day' : 'days'} late') +
+            (high ? ' · ${l('HIGH', 'عالية')}' : '');
+        data['od_move_$slot'] = l('Move to Today', 'انقل إلى اليوم');
+        data['od_id_$slot'] = '${task.id}';
+        data['od_high_$slot'] = high ? 1 : 0;
+      } else {
+        data['od_title_$slot'] = '';
       }
     }
 
@@ -342,46 +484,49 @@ class HomeWidgets {
     }
   }
 
-  /// Longest run of consecutive credited days in the recorded
-  /// history (the design's "Best streak" line). UTC date-only math
-  /// keeps DST transitions from breaking a run.
-  static int _bestStreak(Map<String, bool> history) {
-    final days = <DateTime>[];
-    for (final entry in history.entries) {
-      if (!entry.value) continue;
-      final parts = entry.key.split('-');
-      if (parts.length != 3) continue;
-      final year = int.tryParse(parts[0]);
-      final month = int.tryParse(parts[1]);
-      final day = int.tryParse(parts[2]);
-      if (year == null || month == null || day == null) continue;
-      days.add(DateTime.utc(year, month, day));
-    }
-    days.sort();
-    var best = 0;
-    var run = 0;
-    DateTime? previous;
-    for (final day in days) {
-      run = previous != null && day.difference(previous).inDays == 1
-          ? run + 1
-          : 1;
-      if (run > best) best = run;
-      previous = day;
-    }
-    return best;
-  }
-
   static String _habitTitle(HabitItem habit, bool arabic) {
     final title = arabic ? habit.titleAr : habit.titleEn;
     return title.isNotEmpty ? title : (arabic ? habit.titleEn : habit.titleAr);
   }
 
-  static String _monthDay(DateTime date) {
+  static String _monthDay(DateTime date, [bool arabic = false]) {
+    if (arabic) {
+      const months = [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+      ];
+      return '${date.day} ${months[date.month - 1]}';
+    }
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
     return '${months[date.month - 1]} ${date.day}';
+  }
+
+  /// "FRIDAY, DECEMBER 25" style label for the Evening Close card.
+  static String _dateLabel(DateTime date, bool arabic) {
+    if (arabic) {
+      const weekdays = [
+        'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس',
+        'الجمعة', 'السبت', 'الأحد',
+      ];
+      const months = [
+        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+      ];
+      return '${weekdays[date.weekday - 1]}، ${date.day} ${months[date.month - 1]}';
+    }
+    const weekdays = [
+      'Monday', 'Tuesday', 'Wednesday', 'Thursday',
+      'Friday', 'Saturday', 'Sunday',
+    ];
+    const months = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}'
+        .toUpperCase();
   }
 
   /// Single-line widget text: collapse whitespace and newlines.

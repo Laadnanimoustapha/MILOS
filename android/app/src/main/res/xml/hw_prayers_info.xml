@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="260dp"
+    android:minWidth="230dp"
     android:minHeight="150dp"
-    android:minResizeWidth="220dp"
+    android:minResizeWidth="210dp"
     android:minResizeHeight="130dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/hw_prayers"
-    android:resizeMode="horizontal"
+    android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:description="@string/hw_prayers_desc"
     android:previewImage="@mipmap/ic_launcher" />
