@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit Streaks Widget</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            padding: 20px;
+        }
+        .widget {
+            background: #F5F2E9;
+            border-radius: 20px;
+            padding: 24px;
+            width: 100%;
+            max-width: 350px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .title {
+            font-size: 22px;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.4px;
+            color: #141414;
+        }
+        .streak-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            background: #0E3B37;
+            border-radius: 999px;
+        }
+        .flame {
+            font-size: 18px;
+        }
+        .streak-count {
+            font-size: 14px;
+            font-weight: 800;
+            color: #18BFAE;
+        }
+        .habits {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .habit-item {
+            background: #FFFFFF;
+            padding: 18px;
+            border-radius: 14px;
+            border: 1.5px solid #E2DDD0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s;
+        }
+        .habit-item.done {
+            border-color: #18BFAE;
+            background: #D9F5F2;
+        }
+        .habit-info {
+            flex: 1;
+        }
+        .habit-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: #141414;
+            margin-bottom: 4px;
+        }
+        .habit-progress {
+            font-size: 13px;
+            font-weight: 500;
+            color: #5E5A52;
+        }
+        .habit-item.done .habit-progress {
+            color: #0A6B60;
+        }
+        .check-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #141414;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .habit-item.done .check-btn {
+            background: #18BFAE;
+            border-color: #18BFAE;
+        }
+        .check-icon {
+            display: none;
+            font-size: 16px;
+            color: #141414;
+        }
+        .habit-item.done .check-icon {
+            display: block;
+        }
+        .footer {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid #E2DDD0;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 500;
+            color: #5E5A52;
+        }
+    </style>
+</head>
+<body>
+    <div class="widget">
+        <div class="header">
+            <div class="title">Habits</div>
+            <div class="streak-badge">
+                <span class="flame">🔥</span>
+                <span class="streak-count">12 days</span>
+            </div>
+        </div>
+        <div class="habits">
+            <div class="habit-item done">
+                <div class="habit-info">
+                    <div class="habit-name">Reading Quran</div>
+                    <div class="habit-progress">12 day streak</div>
+                </div>
+                <button class="check-btn">
+                    <span class="check-icon">✓</span>
+                </button>
+            </div>
+            <div class="habit-item done">
+                <div class="habit-info">
+                    <div class="habit-name">Morning Exercise</div>
+                    <div class="habit-progress">5 day streak</div>
+                </div>
+                <button class="check-btn">
+                    <span class="check-icon">✓</span>
+                </button>
+            </div>
+            <div class="habit-item">
+                <div class="habit-info">
+                    <div class="habit-name">Reading Book</div>
+                    <div class="habit-progress">Today: not yet</div>
+                </div>
+                <button class="check-btn">
+                    <span class="check-icon">✓</span>
+                </button>
+            </div>
+            <div class="habit-item">
+                <div class="habit-info">
+                    <div class="habit-name">Journal Entry</div>
+                    <div class="habit-progress">3 day streak at risk</div>
+                </div>
+                <button class="check-btn">
+                    <span class="check-icon">✓</span>
+                </button>
+            </div>
+        </div>
+        <div class="footer">
+            2 of 4 completed today
+        </div>
+    </div>
+</body>
+</html>
