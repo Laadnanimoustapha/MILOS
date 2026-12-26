@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Prayers widget. Design: phone 03 (first card).
-     Five fixed cells; the provider restyles each circle per its count
-     and gives the next due prayer the ink ring. -->
+<!-- Prayers widget, design phone 03 first card. Five fixed cells
+     centered in a weighted middle section, bar and caption pinned
+     to the bottom so no empty area appears at larger sizes. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hw_pr_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/hw_card_paper"
-    android:padding="14dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -23,7 +23,7 @@
             android:layout_weight="1"
             android:text="@string/hw_prayers_fallback"
             android:textColor="@color/hw_teal_ink"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -34,15 +34,16 @@
             android:layout_height="wrap_content"
             android:text="0 / 5"
             android:textColor="@color/hw_teal"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -53,27 +54,26 @@
 
             <TextView
                 android:id="@+id/hw_pr_dot0"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="@drawable/hw_circle_idle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="@color/hw_teal_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hw_pr_name0"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -83,27 +83,26 @@
 
             <TextView
                 android:id="@+id/hw_pr_dot1"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="@drawable/hw_circle_idle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="@color/hw_teal_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hw_pr_name1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -113,27 +112,26 @@
 
             <TextView
                 android:id="@+id/hw_pr_dot2"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="@drawable/hw_circle_idle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="@color/hw_teal_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hw_pr_name2"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -143,27 +141,26 @@
 
             <TextView
                 android:id="@+id/hw_pr_dot3"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="@drawable/hw_circle_idle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="@color/hw_teal_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hw_pr_name3"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -173,23 +170,23 @@
 
             <TextView
                 android:id="@+id/hw_pr_dot4"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:background="@drawable/hw_circle_idle"
                 android:gravity="center"
                 android:text="+"
                 android:textColor="@color/hw_teal_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/hw_pr_name4"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="5dp"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold"
                 android:maxLines="1" />
         </LinearLayout>
@@ -199,11 +196,10 @@
         android:id="@+id/hw_pr_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="7dp"
         android:max="100"
-        android:minHeight="6dp"
-        android:maxHeight="6dp"
+        android:minHeight="7dp"
+        android:maxHeight="7dp"
         android:progress="0"
         android:progressDrawable="@drawable/hw_progress_paper"
         android:indeterminate="false" />
@@ -216,7 +212,7 @@
         android:gravity="center"
         android:text=""
         android:textColor="@color/hw_muted"
-        android:textSize="11sp"
+        android:textSize="12sp"
         android:maxLines="1"
         android:ellipsize="end" />
 </LinearLayout>

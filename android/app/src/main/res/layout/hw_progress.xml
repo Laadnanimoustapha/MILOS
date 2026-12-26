@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Daily Progress widget. Design: phone 01 PROGRESS card (the HTML
-     ring becomes a large percentage plus a bar, which is what
-     RemoteViews can draw reliably). -->
+<!-- Daily Progress widget, design phone 01 progress card. Full width:
+     header on top, percentage block centered, bar pinned to bottom.
+     The HTML ring is drawn as the large percentage plus the bar. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hw_pg_root"
     android:layout_width="match_parent"
@@ -23,7 +23,7 @@
             android:layout_weight="1"
             android:text="PROGRESS"
             android:textColor="@color/hw_teal_ink"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
@@ -32,14 +32,14 @@
             android:layout_height="wrap_content"
             android:text="See all"
             android:textColor="@color/hw_teal"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -50,14 +50,14 @@
             android:includeFontPadding="false"
             android:text="0%"
             android:textColor="@color/hw_ink"
-            android:textSize="40sp"
+            android:textSize="44sp"
             android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="14dp"
             android:orientation="vertical">
 
             <TextView
@@ -66,7 +66,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="13sp"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 android:maxLines="2"
                 android:ellipsize="end" />
@@ -75,7 +75,18 @@
                 android:id="@+id/hw_pg_streak"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
+                android:text=""
+                android:textColor="@color/hw_muted"
+                android:textSize="13sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_pg_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
                 android:text=""
                 android:textColor="@color/hw_muted"
                 android:textSize="12sp"
@@ -88,23 +99,11 @@
         android:id="@+id/hw_pg_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="7dp"
         android:max="100"
-        android:minHeight="6dp"
-        android:maxHeight="6dp"
+        android:minHeight="7dp"
+        android:maxHeight="7dp"
         android:progress="0"
         android:progressDrawable="@drawable/hw_progress_paper"
         android:indeterminate="false" />
-
-    <TextView
-        android:id="@+id/hw_pg_note"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text=""
-        android:textColor="@color/hw_muted"
-        android:textSize="11sp"
-        android:maxLines="2"
-        android:ellipsize="end" />
 </LinearLayout>

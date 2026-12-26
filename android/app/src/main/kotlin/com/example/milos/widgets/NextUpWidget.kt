@@ -33,22 +33,22 @@ class NextUpWidget : MilosWidgetProvider() {
             }
             views.setTextViewText(
                 R.id.hw_nu_focus_sub,
-                clip(str(prefs, "nu_focus_sub"), 48),
+                clip(str(prefs, "nu_focus_sub"), 72),
             )
             views.setTextViewText(
                 R.id.hw_nu_prayers_title,
-                clip(str(prefs, "nu_prayers_title"), 36),
+                clip(str(prefs, "nu_prayers_title"), 52),
             )
             views.setTextViewText(
                 R.id.hw_nu_prayers_sub,
-                clip(str(prefs, "nu_prayers_sub"), 48),
+                clip(str(prefs, "nu_prayers_sub"), 72),
             )
             str(prefs, "nu_habit_label").takeIf { it.isNotEmpty() }?.let {
                 views.setTextViewText(R.id.hw_nu_habit_title, it)
             }
             views.setTextViewText(
                 R.id.hw_nu_habit_sub,
-                clip(str(prefs, "nu_habit_sub"), 48),
+                clip(str(prefs, "nu_habit_sub"), 72),
             )
 
             views.setOnClickPendingIntent(R.id.hw_nu_root, open)

@@ -74,7 +74,7 @@ class PrayersWidget : MilosWidgetProvider() {
                 num(prefs, "pr_pct").coerceIn(0, 100),
                 false,
             )
-            views.setTextViewText(R.id.hw_pr_caption, clip(str(prefs, "pr_caption"), 44))
+            views.setTextViewText(R.id.hw_pr_caption, clip(str(prefs, "pr_caption"), 76))
             views.setOnClickPendingIntent(R.id.hw_pr_root, open)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)

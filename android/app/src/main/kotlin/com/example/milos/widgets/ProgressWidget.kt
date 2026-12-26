@@ -34,9 +34,9 @@ class ProgressWidget : MilosWidgetProvider() {
                 R.id.hw_pg_pct,
                 "${num(prefs, "pg_pct").coerceIn(0, 100)}%",
             )
-            views.setTextViewText(R.id.hw_pg_of, clip(str(prefs, "pg_of"), 40))
-            views.setTextViewText(R.id.hw_pg_streak, clip(str(prefs, "pg_streak"), 40))
-            views.setTextViewText(R.id.hw_pg_note, clip(str(prefs, "pg_note"), 64))
+            views.setTextViewText(R.id.hw_pg_of, clip(str(prefs, "pg_of"), 64))
+            views.setTextViewText(R.id.hw_pg_streak, clip(str(prefs, "pg_streak"), 48))
+            views.setTextViewText(R.id.hw_pg_note, clip(str(prefs, "pg_note"), 48))
             views.setProgressBar(
                 R.id.hw_pg_bar,
                 100,

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Today's Tasks widget. Design: phone 02 (cream card).
-     Three fixed rows; unused rows are hidden by the provider. -->
+<!-- Today Tasks widget, design phone 02 cream card. Three fixed rows
+     in a weighted middle section, progress bar pinned to the bottom. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hw_tk_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/hw_card_paper"
-    android:padding="14dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,7 +22,7 @@
             android:layout_weight="1"
             android:text="@string/hw_today_tasks_fallback"
             android:textColor="@color/hw_teal_ink"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end" />
@@ -33,28 +33,34 @@
             android:layout_height="wrap_content"
             android:text="Archive"
             android:textColor="@color/hw_teal"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Row 0 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center_vertical">
+
     <LinearLayout
         android:id="@+id/hw_tk_row0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/hw_tk_check0"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:background="@drawable/hw_check_idle"
             android:gravity="center"
             android:text=""
             android:textColor="@color/hw_ink"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -70,7 +76,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -81,7 +87,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -102,25 +108,23 @@
             android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
-
-    <!-- Row 1 -->
     <LinearLayout
         android:id="@+id/hw_tk_row1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/hw_tk_check1"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:background="@drawable/hw_check_idle"
             android:gravity="center"
             android:text=""
             android:textColor="@color/hw_ink"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -136,7 +140,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -147,7 +151,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -168,25 +172,23 @@
             android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
-
-    <!-- Row 2 -->
     <LinearLayout
         android:id="@+id/hw_tk_row2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
         <TextView
             android:id="@+id/hw_tk_check2"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:background="@drawable/hw_check_idle"
             android:gravity="center"
             android:text=""
             android:textColor="@color/hw_ink"
-            android:textSize="11sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -202,7 +204,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_ink"
-                android:textSize="13sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -213,7 +215,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_muted"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -234,16 +236,24 @@
             android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
+        <TextView
+            android:id="@+id/hw_tk_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Nothing added yet"
+            android:textColor="@color/hw_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <ProgressBar
         android:id="@+id/hw_tk_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="7dp"
         android:max="100"
-        android:minHeight="6dp"
-        android:maxHeight="6dp"
+        android:minHeight="7dp"
+        android:maxHeight="7dp"
         android:progress="0"
         android:progressDrawable="@drawable/hw_progress_paper"
         android:indeterminate="false" />

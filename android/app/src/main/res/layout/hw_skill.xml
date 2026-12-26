@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Skill Progress widget. Design: phone 05 (ink learning panel).
-     Four fixed step rows; the provider restyles and hides them. -->
+<!-- Skill Progress widget, design phone 05 ink learning panel.
+     Steps sit in a weighted middle section and the empty state text
+     replaces them when there is no skill, so the card never shows
+     a bare void. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hw_sl_root"
     android:layout_width="match_parent"
@@ -27,7 +29,7 @@
                 android:layout_height="wrap_content"
                 android:text="LEARNING"
                 android:textColor="@color/hw_teal"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -37,7 +39,7 @@
                 android:layout_marginTop="2dp"
                 android:text=""
                 android:textColor="@color/hw_paper"
-                android:textSize="17sp"
+                android:textSize="18sp"
                 android:textStyle="bold"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -48,7 +50,7 @@
                 android:layout_height="wrap_content"
                 android:text=""
                 android:textColor="@color/hw_on_dark"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
         </LinearLayout>
@@ -66,7 +68,7 @@
                 android:layout_height="wrap_content"
                 android:text="0%"
                 android:textColor="@color/hw_teal"
-                android:textSize="30sp"
+                android:textSize="32sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -81,182 +83,196 @@
     </LinearLayout>
 
     <LinearLayout
-        android:id="@+id/hw_sl_step0"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
-        android:orientation="horizontal"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
         android:gravity="center_vertical">
 
-        <TextView
-            android:id="@+id/hw_sl_mark0"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/hw_step_idle"
-            android:gravity="center"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        <LinearLayout
+            android:id="@+id/hw_sl_step0"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/hw_sl_mark0"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/hw_step_idle"
+                android:gravity="center"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_title0"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_date0"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text=""
+                android:textColor="@color/hw_on_dark"
+                android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/hw_sl_step1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/hw_sl_mark1"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/hw_step_idle"
+                android:gravity="center"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_title1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_date1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text=""
+                android:textColor="@color/hw_on_dark"
+                android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/hw_sl_step2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/hw_sl_mark2"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/hw_step_idle"
+                android:gravity="center"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_title2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_date2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text=""
+                android:textColor="@color/hw_on_dark"
+                android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/hw_sl_step3"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/hw_sl_mark3"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:background="@drawable/hw_step_idle"
+                android:gravity="center"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_title3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text=""
+                android:textColor="@color/hw_paper"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_sl_step_date3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text=""
+                android:textColor="@color/hw_on_dark"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/hw_sl_step_title0"
-            android:layout_width="0dp"
+            android:id="@+id/hw_sl_empty"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_date0"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
             android:text=""
             android:textColor="@color/hw_on_dark"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/hw_sl_step1"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/hw_sl_mark1"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/hw_step_idle"
-            android:gravity="center"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_title1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text=""
-            android:textColor="@color/hw_paper"
             android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
+            android:maxLines="2"
             android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_date1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text=""
-            android:textColor="@color/hw_on_dark"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/hw_sl_step2"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/hw_sl_mark2"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/hw_step_idle"
-            android:gravity="center"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_title2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_date2"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text=""
-            android:textColor="@color/hw_on_dark"
-            android:textSize="11sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/hw_sl_step3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="9dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <TextView
-            android:id="@+id/hw_sl_mark3"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:background="@drawable/hw_step_idle"
-            android:gravity="center"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="10sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_title3"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:text=""
-            android:textColor="@color/hw_paper"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/hw_sl_step_date3"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text=""
-            android:textColor="@color/hw_on_dark"
-            android:textSize="11sp" />
     </LinearLayout>
 
     <ProgressBar
         android:id="@+id/hw_sl_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="6dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="7dp"
         android:max="100"
-        android:minHeight="6dp"
-        android:maxHeight="6dp"
+        android:minHeight="7dp"
+        android:maxHeight="7dp"
         android:progress="0"
         android:progressDrawable="@drawable/hw_progress_ink"
         android:indeterminate="false" />

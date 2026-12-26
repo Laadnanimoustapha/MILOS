@@ -112,6 +112,7 @@ class HomeWidgets {
 
     final streak = await StreakStore.loadStreak();
     final weekDots = await StreakStore.currentWeekDots();
+    final bestStreak = _bestStreak(await StreakStore.loadWeekHistory());
     final weekPct = weekDots.isEmpty
         ? 0
         : ((weekDots.where((d) => d).length / weekDots.length) * 100).round();
@@ -169,6 +170,7 @@ class HomeWidgets {
           : '${l('TODAY', 'اليوم')} · $total '
               '${total == 1 ? l('TASK', 'مهمة') : l('TASKS', 'مهام')}',
       'tk_pct': pct,
+      'tk_empty_text': l('Nothing added yet', 'لا شيء بعد'),
 
       // Prayers (phone 03)
       'pr_header': l('PRAYERS TODAY', 'صلوات اليوم'),
@@ -181,7 +183,12 @@ class HomeWidgets {
       // Streak (phone 04)
       'sk_header': l('CURRENT STREAK', 'السلسلة الحالية'),
       'sk_count': streak,
-      'sk_pct': weekPct,
+      'sk_best_text': bestStreak > 0
+          ? '${l('Best streak:', 'أفضل سلسلة:')} ${daysLabel(bestStreak, arabic)}'
+          : '',
+      'sk_pct': bestStreak > 0
+          ? (streak * 100 ~/ bestStreak).clamp(0, 100)
+          : weekPct,
       'sk_today': now.weekday - 1,
 
       // Skill (phone 05)
@@ -193,6 +200,14 @@ class HomeWidgets {
           ? l('Steps in progress', 'خطوات قيد التقدم')
           : '$doneSteps ${l('of', 'من')} ${steps.length} ${l('steps done', 'خطوات منجزة')}',
       'sl_pct_label': l('EFFECTIVE', 'التقدم'),
+      'sl_empty_text': skill == null
+          ? l(
+              'Add a learning task in MILOS and its steps will appear here.',
+              'أضف مهمة تعلم في MILOS وستظهر خطواتها هنا.',
+            )
+          : steps.isEmpty
+          ? l('No steps yet for this skill.', 'لا خطوات لهذه المهارة بعد.')
+          : '',
       'sl_pct': skill?.effectiveSkillProgress ?? 0,
 
       // Daily progress (phone 01 progress card)
@@ -325,6 +340,35 @@ class HomeWidgets {
         final word = n == 1 ? singular : plural;
         return arabic ? 'كل $n $word' : 'every $n $word';
     }
+  }
+
+  /// Longest run of consecutive credited days in the recorded
+  /// history (the design's "Best streak" line). UTC date-only math
+  /// keeps DST transitions from breaking a run.
+  static int _bestStreak(Map<String, bool> history) {
+    final days = <DateTime>[];
+    for (final entry in history.entries) {
+      if (!entry.value) continue;
+      final parts = entry.key.split('-');
+      if (parts.length != 3) continue;
+      final year = int.tryParse(parts[0]);
+      final month = int.tryParse(parts[1]);
+      final day = int.tryParse(parts[2]);
+      if (year == null || month == null || day == null) continue;
+      days.add(DateTime.utc(year, month, day));
+    }
+    days.sort();
+    var best = 0;
+    var run = 0;
+    DateTime? previous;
+    for (final day in days) {
+      run = previous != null && day.difference(previous).inDays == 1
+          ? run + 1
+          : 1;
+      if (run > best) best = run;
+      previous = day;
+    }
+    return best;
   }
 
   static String _habitTitle(HabitItem habit, bool arabic) {

@@ -33,6 +33,7 @@ class TasksWidget : MilosWidgetProvider() {
                 views.setTextViewText(R.id.hw_tk_header, it)
             }
 
+            var anyRowShown = false
             for (slot in 0 until ROWS) {
                 val title = str(prefs, "tk_title_$slot")
                 val rowId = rowIds[slot]
@@ -40,11 +41,12 @@ class TasksWidget : MilosWidgetProvider() {
                     views.setViewVisibility(rowId, View.GONE)
                     continue
                 }
+                anyRowShown = true
                 views.setViewVisibility(rowId, View.VISIBLE)
 
                 val done = num(prefs, "tk_done_$slot") != 0
                 views.setTextViewText(titles[slot], clip(title, 42))
-                views.setTextViewText(subs[slot], clip(str(prefs, "tk_sub_$slot"), 42))
+                views.setTextViewText(subs[slot], clip(str(prefs, "tk_sub_$slot"), 56))
                 views.setInt(
                     titles[slot],
                     "setTextColor",
@@ -89,6 +91,16 @@ class TasksWidget : MilosWidgetProvider() {
                     },
                 )
                 views.setOnClickPendingIntent(titles[slot], open)
+            }
+
+            if (anyRowShown) {
+                views.setViewVisibility(R.id.hw_tk_empty, View.GONE)
+            } else {
+                views.setViewVisibility(R.id.hw_tk_empty, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.hw_tk_empty,
+                    clip(str(prefs, "tk_empty_text", "Nothing added yet"), 48),
+                )
             }
 
             views.setProgressBar(
