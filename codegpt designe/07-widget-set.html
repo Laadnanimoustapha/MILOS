@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home Screen Widgets — MILOS</title>
+  <style>
+    /* ── Tokens lifted from lib/app_theme.dart ── */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --paper: #F5F2E9;
+      --ink: #141414;
+      --card: #1E1E1E;
+      --teal: #18BFAE;
+      --tealDeep: #0E3B37;
+      --tealInk: #0A6B60;
+      --tealSoft: #D9F5F2;
+      --amber: #E8951E;
+      --amberDeep: #4A3410;
+      --muted: #5E5A52;
+      --onDark: #A8A8A8;
+      --border: #E2DDD0;
+      --danger: #E74C3C;
+      --dangerSoft: #FBE3E0;
+    }
+
+    body {
+      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #2B2924;
+      color: var(--ink);
+      padding: 28px 20px 56px;
+      min-height: 100vh;
+    }
+
+    .top {
+      max-width: 1240px;
+      margin: 0 auto 26px;
+      text-align: center;
+      color: var(--paper)
+    }
+
+    .top h1 {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -.5px
+    }
+
+    .top p {
+      font-size: 13.5px;
+      color: var(--onDark);
+      margin-top: 6px
+    }
+
+    .top .rule {
+      width: 64px;
+      height: 4px;
+      background: var(--teal);
+      border-radius: 2px;
+      margin: 14px auto 0
+    }
+
+    .grid {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 26px;
+      align-items: flex-start
+    }
+
+    .cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: 360px
+    }
+
+    .cell h2 {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: var(--teal)
+    }
+
+    .cell .meta {
+      font-size: 11px;
+      color: var(--onDark);
+      text-align: center;
+      max-width: 320px;
+      line-height: 1.5
+    }
+
+    /* ── Phone frame ── */
+    .phone {
+      width: 320px;
+      height: 680px;
+      border-radius: 38px;
+      background: #0C0C0C;
+      padding: 9px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+      position: relative;
+    }
+
+    .phone .screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 31px;
+      background: var(--paper);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .notch {
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 96px;
+      height: 20px;
+      border-radius: 0 0 14px 14px;
+      background: #0c0c0c;
+      z-index: 9
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 18px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      z-index: 8;
+    }
+
+    .status .r {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      font-size: 11px
+    }
+
+    .home-ind {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 110px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(20, 20, 20, .28);
+      z-index: 8
+    }
+
+    .scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 14px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px
+    }
+
+    .scroll::-webkit-scrollbar {
+      width: 0
+    }
+
+    /* Masthead per direction2-c.jpg */
+    .mast {
+      padding: 8px 4px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .mast .date {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      font-weight: 700;
+      color: var(--tealInk)
+    }
+
+    .mast .h {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -1.5px;
+      line-height: 1.05;
+      margin-top: 4px
+    }
+
+    .mast .tag {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 5px
+    }
+
+    .mast .tag b {
+      color: var(--teal);
+      font-weight: 800
+    }
+
+    .deco-c {
+      position: absolute;
+      top: -24px;
+      right: -18px;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: var(--teal);
+      opacity: .9
+    }
+
+    .deco-t {
+      position: absolute;
+      top: 34px;
+      right: 52px;
+      width: 0;
+      height: 0;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-bottom: 18px solid var(--amber)
+    }
+
+    /* Shared widget skin */
+    .w {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px
+    }
+
+    .w.ink {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFF
+    }
+
+    .w .lbl {
+      font-size: 10.5px;
+      letter-spacing: 1.6px;
+      font-weight: 700;
+      color: var(--tealInk)
+    }
+
+    .w.ink .lbl {
+      color: var(--teal)
+    }
+
+    .w .hd {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px
+    }
+
+    .w.ink .hd .t {
+      color: #FFF
+    }
+
+    .hd .t {
+      font-size: 15px;
+      font-weight: 800
+    }
+
+    .link {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--teal);
+      cursor: pointer;
+      white-space: nowrap
+    }
+
+    /* 1 Next Up */
+    .nu {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .nu:last-child {
+      border-bottom: none;
+      padding-bottom: 0
+    }
+
+    .nu .ic {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--tealSoft);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      flex: 0 0 auto;
+      color: var(--tealInk);
+      font-weight: 800
+    }
+
+    .nu .b {
+      flex: 1;
+      min-width: 0
+    }
+
+    .nu .t1 {
+      font-size: 13.5px;
+      font-weight: 700
+    }
+
+    .nu .t2 {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap
+    }
+
+    .nu .plus {
+      color: var(--teal);
+      font-size: 17px;
+      font-weight: 800
+    }
+
+    /* 2 progress ring */
+    .prog {
+      display: flex;
+      align-items: center;
+      gap: 16px
+    }
+
+    .ring {
+      width: 92px;
+      height: 92px;
+      flex: 0 0 auto
+    }
+
+    .ring circle {
+      fill: none;
+      stroke-width: 11;
+      stroke-linecap: round
+    }
+
+    .ring .bg {
+      stroke: var(--border)
+    }
+
+    .ring .fg {
+      stroke: var(--teal)
+    }
+
+    .pct-wrap {
+      flex: 1
+    }
+
+    .pct {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1
+    }
+
+    .pct-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px
+    }
+
+    /* 3 week dots */
+    .days {
+      display: flex;
+      justify-content: space-between
+    }
+
+    .day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px
+    }
+
+    .dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      background: var(--border);
+      color: var(--muted)
+    }
+
+    .dot.on {
+      background: var(--teal);
+      color: var(--ink)
+    }
+
+    .dot.today {
+      border: 2px solid var(--ink);
+      color: var(--ink);
+      background: var(--paper)
+    }
+
+    .dl {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted)
+    }
+
+    /* 4 task rows */
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .task:last-child {
+      border-bottom: none;
+      padding-bottom: 0
+    }
+
+    .ck {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      border: 1.5px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      flex: 0 0 auto;
+      cursor: pointer
+    }
+
+    .ck.done {
+      background: var(--teal);
+      border-color: var(--teal);
+      color: var(--ink)
+    }
+
+    .task .b {
+      flex: 1;
+      min-width: 0
+    }
+
+    .task .t1 {
+      font-size: 14px;
+      font-weight: 700
+    }
+
+    .task.done .t1 {
+      text-decoration: line-through;
+      color: var(--muted)
+    }
+
+    .task .t2 {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px
+    }
+
+    .pill {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: .7px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      white-space: nowrap
+    }
+
+    .pill.n {
+      background: var(--tealSoft);
+      color: var(--tealInk)
+    }
+
+    .pill.i {
+      background: #DCEAF0;
+      color: #2A6A80
+    }
+
+    .pill.s {
+      background: var(--amberDeep);
+      color: var(--amber)
+    }
+
+    /* 5 prayers */
+    .pr {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px
+    }
+
+    .p {
+      border: 1px solid var(--border);
+      background: #FFF;
+      border-radius: 12px;
+      padding: 9px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer
+    }
+
+    .p.done {
+      background: var(--teal);
+      border-color: var(--teal)
+    }
+
+    .p.next {
+      border: 2px solid var(--ink)
+    }
+
+    .p .g {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--tealSoft);
+      color: var(--tealInk);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800
+    }
+
+    .p.done .g {
+      background: rgba(20, 20, 20, .18);
+      color: var(--ink)
+    }
+
+    .p .n {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center
+    }
+
+    .p.done .n {
+      color: var(--ink)
+    }
+
+    /* 6 streak */
+    .stk {
+      display: flex;
+      align-items: center;
+      gap: 14px
+    }
+
+    .flame {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: var(--amberDeep);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex: 0 0 auto
+    }
+
+    .stk .n {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1;
+      color: #FFF
+    }
+
+    .stk .s {
+      font-size: 10px;
+      letter-spacing: 1.2px;
+      font-weight: 700;
+      color: var(--onDark)
+    }
+
+    /* 7 skill */
+    .st {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(226, 221, 208, .35)
+    }
+
+    .st:last-child {
+      border-bottom: none
+    }
+
+    .st .m {
+      width: 19px;
+      height: 19px;
+      border-radius: 6px;
+      background: var(--tealSoft);
+      color: var(--tealInk);
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      flex: 0 0 auto
+    }
+
+    .st.done .m {
+      background: var(--teal);
+      color: var(--ink)
+    }
+
+    .st.cur .m {
+      background: var(--amber);
+      color: var(--ink)
+    }
+
+    .st .x {
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1
+    }
+
+    .st.done .x {
+      text-decoration: line-through;
+      color: var(--onDark)
+    }
+
+    .st .d {
+      font-size: 10.5px;
+      color: var(--onDark)
+    }
+
+    .track {
+      height: 6px;
+      background: rgba(255, 255, .18);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 12px
+    }
+
+    .fill {
+      height: 100%;
+      background: var(--teal)
+    }
+
+    /* 8 quick add */
+    .qa {
+      display: flex;
+      gap: 9px;
+      align-items: center
+    }
+
+    .qa input {
+      flex: 1;
+      border: 1.4px solid var(--ink);
+      background: #FFF;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--ink);
+      outline: none
+    }
+
+    .qa input::placeholder {
+      color: var(--muted)
+    }
+
+    .fab {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--teal);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 800;
+      flex: 0 0 auto;
+      cursor: pointer
+    }
+
+    /* 9 evening */
+    .eg {
+      display: flex;
+      gap: 9px;
+      margin-bottom: 12px
+    }
+
+    .stat {
+      flex: 1;
+      background: #FFF;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px;
+      text-align: center
+    }
+
+    .stat .v {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.05
+    }
+
+    .stat .l {
+      font-size: 9.5px;
+      letter-spacing: 1.1px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 2px
+    }
+
+    .stat.d .v {
+      color: var(--teal)
+    }
+
+    .stat.s .v {
+      color: var(--danger)
+    }
+
+    .tm {
+      background: var(--ink);
+      border-radius: 13px;
+      padding: 12px;
+      color: #FFF
+    }
+
+    .tm .l {
+      font-size: 9.5px;
+      letter-spacing: 1.1px;
+      font-weight: 700;
+      color: var(--onDark)
+    }
+
+    .tm .v {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 3px
+    }
+
+    .btn {
+      width: 100%;
+      margin-top: 11px;
+      background: var(--teal);
+      color: var(--ink);
+      border: none;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit
+    }
+
+    /* 10 reminders */
+    .rm {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border)
+    }
+
+    .rm:last-child {
+      border-bottom: none
+    }
+
+    .rm .tm2 {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      width: 52px;
+      flex: 0 0 auto
+    }
+
+    .rm .b {
+      flex: 1;
+      min-width: 0
+    }
+
+    .rm .t1 {
+      font-size: 13px;
+      font-weight: 700
+    }
+
+    .rm .t2 {
+      font-size: 10.5px;
+      color: var(--muted)
+    }
+
+    .rm .act {
+      display: flex;
+      gap: 5px
+    }
+
+    .mini {
+      border: none;
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: inherit
+    }
+
+    .mini.ok {
+      background: var(--teal);
+      color: var(--ink)
+    }
+
+    .mini.sn {
+      background: var(--border);
+      color: var(--ink)
+    }
+
+    /* 11 chat */
+    .msg {
+      margin-bottom: 9px;
+      font-size: 13px;
+      line-height: 1.5
+    }
+
+    .msg.me {
+      background: var(--tealSoft);
+      color: var(--ink);
+      padding: 10px 12px;
+      border-radius: 14px 14px 3px 14px;
+      margin-left: 34px
+    }
+
+    .msg.ai {
+      background: var(--card);
+      color: #FFF;
+      padding: 10px 12px;
+      border-radius: 14px 14px 3px;
+      margin-right: 26px
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px
+    }
+
+    .chip {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--tealInk);
+      cursor: pointer
+    }
+
+    /* 12 bottom nav */
+    .nav {
+      margin-top: auto;
+      background: var(--paper);
+      border-top: 4px solid var(--teal);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 6px 16px
+    }
+
+    .nav a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      text-decoration: none;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--muted)
+    }
+
+    .nav a.on {
+      color: var(--ink);
+      font-weight: 800
+    }
+
+    .nav .g {
+      font-size: 19px
+    }
+
+    .fabfloat {
+      position: absolute;
+      right: 16px;
+      bottom: 86px;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--teal);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      font-weight: 800;
+      z-index: 7;
+      cursor: pointer
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="top">
+    <h1>MILOS — Home Screen Widget Set</h1>
+    <p>12 widgets · tokens from <code>app_theme.dart</code> · data shapes from your real stores</p>
+    <div class="rule"></div>
+  </div>
+
+  <div class="grid">
+
+    <!-- ══ 1. NEXT UP ══ -->
+    <div class="cell">
+      <h2>01 · NEXT UP</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="mast">
+              <div class="deco-c"></div>
+              <div class="deco-t"></div>
+              <div class="date">FRIDAY, DECEMBER 25</div>
+              <div class="h">Today</div>
+              <div class="tag">good <b>day.</b></div>
+            </div>
+
+            <div class="w">
+              <div class="lbl">NEXT UP</div>
+              <div style="height:8px"></div>
+              <div class="nu">
+                <div class="ic">⚡</div>
+                <div class="b">
+                  <div class="t1">Focus task</div>
+                  <div class="t2">Review project proposal</div>
+                </div>
+                <div class="plus">›</div>
+              </div>
+              <div class="nu">
+                <div class="ic">☪</div>
+                <div class="b">
+                  <div class="t1">Prayers — 3/5 today</div>
+                  <div class="t2">Asr, Maghrib, Isha</div>
+                </div>
+                <div class="plus">+</div>
+              </div>
+              <div class="nu">
+                <div class="ic">✿</div>
+                <div class="b">
+                  <div class="t1">Next habit</div>
+                  <div class="t2">Reading Quran / Book</div>
+                </div>
+                <div class="plus">+</div>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">PROGRESS</span><span class="link">See all</span></div>
+              <div class="prog">
+                <svg class="ring" viewBox="0 0 100 100">
+                  <circle class="bg" cx="50" cy="50" r="40"></circle>
+                  <circle class="fg" cx="50" cy="50" r="40" stroke-dasharray="176 251" transform="rotate(-90 50 50)">
+                  </circle>
+                </svg>
+                <div class="pct-wrap">
+                  <div class="pct">70%</div>
+                  <div class="pct-sub">7 of 10 done today</div>
+                  <div style="font-size:11px;color:var(--muted);margin-top:5px">🔥 12-day streak</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="fabfloat">+</div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Masthead + Next Up + progress ring. Mirrors the Today tab in <code>today_page.dart</code>.</div>
+    </div>
+
+    <!-- ══ 2. TASK ROW ══ -->
+    <div class="cell">
+      <h2>02 · TASK ROW</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="hd"><span class="lbl">TODAY · 3 TASKS</span><span class="link">Archive</span></div>
+              <div class="task done">
+                <div class="ck done">✓</div>
+                <div class="b">
+                  <div class="t1">Morning walk</div>
+                  <div class="t2">Done 7:10 AM</div>
+                </div>
+                <span class="pill n">NORMAL</span>
+              </div>
+              <div class="task">
+                <div class="ck"></div>
+                <div class="b">
+                  <div class="t1">Review proposal</div>
+                  <div class="t2">9:00 — 10:30 · daily</div>
+                </div>
+                <span class="pill s">HIGH</span>
+              </div>
+              <div class="task">
+                <div class="ck"></div>
+                <div class="b">
+                  <div class="t1">Call the bank</div>
+                  <div class="t2">14:00 · Skill: 50%</div>
+                </div>
+                <span class="pill i">IMPORTANT</span>
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">Your Tasks</span><span class="link">See All</span></div>
+              <div class="task" style="border-color:rgba(255,255,.14)">
+                <div class="ck" style="border-color:#FFF"></div>
+                <div class="b">
+                  <div class="t1" style="color:#FFF">Finish the deck</div>
+                  <div class="t2" style="color:var(--onDark)">16:00 — 18:00</div>
+                </div>
+                <span class="pill s">HIGH</span>
+              </div>
+              <div class="task" style="border-color:rgba(255,255,.14)">
+                <div class="ck" style="border-color:#FFF"></div>
+                <div class="b">
+                  <div class="t1" style="color:#FFF">Water the plants</div>
+                  <div class="t2" style="color:var(--onDark)">Every 3 days</div>
+                </div>
+                <span class="pill n">NORMAL</span>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Cream card + full-bleed ink panel variant. Importance pills use your real labels.</div>
+    </div>
+
+    <!-- ══ 3. PRAYER TRACKER ══ -->
+    <div class="cell">
+      <h2>03 · PRAYER TRACKER</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="hd"><span class="lbl">PRAYERS TODAY</span><span class="link">4 / 5</span></div>
+              <div class="pr">
+                <div class="p done">
+                  <div class="g">✓</div>
+                  <div class="n">Fajr</div>
+                </div>
+                <div class="p done">
+                  <div class="g">✓</div>
+                  <div class="n">Dhuhr</div>
+                </div>
+                <div class="p done">
+                  <div class="g">✓</div>
+                  <div class="n">Asr</div>
+                </div>
+                <div class="p next">
+                  <div class="g">+</div>
+                  <div class="n">Maghrib</div>
+                </div>
+                <div class="p">
+                  <div class="g">+</div>
+                  <div class="n">Isha</div>
+                </div>
+              </div>
+              <div class="track" style="background:var(--border);margin-top:14px">
+                <div class="fill" style="width:80%"></div>
+              </div>
+              <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:9px">All five checked to close
+                the day.</div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">ALL-TIME TOTALS</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div style="background:#FFF;border:1px solid var(--border);border-radius:12px;padding:10px">
+                  <div style="font-size:20px;font-weight:800">148</div>
+                  <div style="font-size:10px;letter-spacing:1px;font-weight:700;color:var(--muted)">FAJR</div>
+                </div>
+                <div style="background:#FFF;border:1px solid var(--border);border-radius:12px;padding:10px">
+                  <div style="font-size:20px;font-weight:800">132</div>
+                  <div style="font-size:10px;letter-spacing:1px;font-weight:700;color:var(--muted)">DHUHR</div>
+                </div>
+                <div style="background:#FFF;border:1px solid var(--border);border-radius:12px;padding:10px">
+                  <div style="font-size:20px;font-weight:800">121</div>
+                  <div style="font-size:10px;letter-spacing:1px;font-weight:700;color:var(--muted)">ASR</div>
+                </div>
+                <div style="background:#FFF;border:1px solid var(--border);border-radius:12px;padding:10px">
+                  <div style="font-size:20px;font-weight:800">97</div>
+                  <div style="font-size:10px;letter-spacing:1px;font-weight:700;color:var(--muted)">MAGRIB</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">Streak</span><span class="link">Habits</span></div>
+              <div class="stk">
+                <div class="flame">🔥</div>
+                <div>
+                  <div class="n">12</div>
+                  <div class="s">DAYS STRONG</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a class="on" href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Your 5 prayers with extra-count support (0/1/2) and all-time totals from
+        <code>HabitStore</code>.</div>
+    </div>
+
+    <!-- ══ 4. STREAK ══ -->
+    <div class="cell">
+      <h2>04 · STREAK</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w ink">
+              <div class="lbl">CURRENT STREAK</div>
+              <div style="height:12px"></div>
+              <div class="stk">
+                <div class="flame" style="width:64px;height:64px;font-size:30px">🔥</div>
+                <div>
+                  <div class="n" style="font-size:46px">12</div>
+                  <div class="s">DAYS STRONG</div>
+                </div>
+              </div>
+              <div class="track" style="background:rgba(255,255,.18)">
+                <div class="fill" style="width:86%"></div>
+              </div>
+              <div style="font-size:11px;color:var(--onDark);margin-top:9px">Best streak: 19 days.</div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">THIS WEEK</span></div>
+              <div class="days">
+                <div class="day">
+                  <div class="dot on">✓</div>
+                  <div class="dl">M</div>
+                </div>
+                <div class="day">
+                  <div class="dot on">✓</div>
+                  <div class="dl">T</div>
+                </div>
+                <div class="day">
+                  <div class="dot on">✓</div>
+                  <div class="dl">W</div>
+                </div>
+                <div class="day">
+                  <div class="dot today">T</div>
+                  <div class="dl">T</div>
+                </div>
+                <div class="day">
+                  <div class="dot">F</div>
+                  <div class="dl">F</div>
+                </div>
+                <div class="day">
+                  <div class="dot">S</div>
+                  <div class="dl">S</div>
+                </div>
+                <div class="day">
+                  <div class="dot">S</div>
+                  <div class="dl">S</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">CUSTOM STREAKS</span><span class="link">+ New</span></div>
+              <div class="nu">
+                <div class="ic">🚭</div>
+                <div class="b">
+                  <div class="t1">No smoking</div>
+                  <div class="t2">12 days</div>
+                </div><span class="pill n">ON</span>
+              </div>
+              <div class="nu">
+                <div class="ic">🚿</div>
+                <div class="b">
+                  <div class="t1">Cold shower</div>
+                  <div class="t2">4 days</div>
+                </div><span class="pill s">LOW</span>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a class="on" href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Streak flame + week dots + custom streaks from <code>StreakStore</code>.</div>
+    </div>
+
+    <!-- ══ 5. SKILL / LEARNING ══ -->
+    <div class="cell">
+      <h2>05 · SKILL PROGRESS</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w ink">
+              <div class="hd">
+                <div><span class="lbl">LEARNING</span>
+                  <div style="font-size:19px;font-weight:800;color:#FFF;margin-top:4px">Flutter Advanced</div>
+                  <div style="font-size:11.5px;color:var(--onDark)">4 of 8 steps done</div>
+                </div>
+                <div style="text-align:right">
+                  <div style="font-size:34px;font-weight:800;letter-spacing:-1px;color:var(--teal)">50%</div>
+                  <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">EFFECTIVE</div>
+                </div>
+              </div>
+              <div class="st done">
+                <div class="m">✓</div>
+                <div class="x">State management</div>
+                <div class="d">Dec 20</div>
+              </div>
+              <div class="st done">
+                <div class="m">✓</div>
+                <div class="x">Navigations</div>
+                <div class="d">Dec 22</div>
+              </div>
+              <div class="st cur">
+                <div class="m">›</div>
+                <div class="x">Custom painters</div>
+                <div class="d">Dec 25</div>
+              </div>
+              <div class="st">
+                <div class="m">4</div>
+                <div class="x" style="color:#FFF">Isolates</div>
+                <div class="d">Dec 27</div>
+              </div>
+              <div class="track">
+                <div class="fill" style="width:50%"></div>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">ALL SKILLS</span><span class="link">Add skill</span></div>
+              <div class="nu">
+                <div class="ic">🎯</div>
+                <div class="b">
+                  <div class="t1">Arabic grammar</div>
+                  <div class="t2">3 of 6 steps</div>
+                </div>
+                <span class="pill n">50%</span>
+              </div>
+              <div class="nu">
+                <div class="ic">🎨</div>
+                <div class="b">
+                  <div class="t1">UI design</div>
+                  <div class="t2">1 of 5 steps</div>
+                </div>
+                <span class="pill s">20%</span>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a class="on" href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">SkillStep list with the current step highlighted — matches <code>add_skill_sheet.dart</code>.
+      </div>
+    </div>
+
+    <!-- ══ 6. QUICK ADD ══ -->
+    <div class="cell">
+      <h2>06 · QUICK ADD</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="lbl">QUICK ADD</div>
+              <div style="height:10px"></div>
+              <div class="qa">
+                <input placeholder="What needs doing?" />
+                <div class="fab">+</div>
+              </div>
+              <div class="chips" style="margin-top:11px">
+                <span class="chip">+ today</span>
+                <span class="chip">+ tomorrow</span>
+                <span class="chip">Skill / learning</span>
+                <span class="chip">Repeat</span>
+              </div>
+              <div style="font-size:11px;color:var(--muted);margin-top:10px">
+                Defaults: today · one reminder · NORMAL · no repeat.
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="lbl">MORE OPTIONS</div>
+              <div style="height:10px"></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
+                <div style="background:var(--card);border-radius:12px;padding:10px">
+                  <div style="color:var(--onDark);font-size:9.5px;letter-spacing:1px;font-weight:700">IMPORTANCE</div>
+                  <div style="color:#FFF;font-weight:700;margin-top:3px">NORMAL ›</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:10px">
+                  <div style="color:var(--onDark);font-size:9.5px;letter-spacing:1px;font-weight:700">SCHEDULE</div>
+                  <div style="color:#FFF;font-weight:700;margin-top:3px">Range ›</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:10px">
+                  <div style="color:var(--onDark);font-size:9.5px;letter-spacing:1px;font-weight:700">DATE</div>
+                  <div style="color:#FFF;font-weight:700;margin-top:3px">Dec 25 ›</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:10px">
+                  <div style="color:var(--onDark);font-size:9.5px;letter-spacing:1px;font-weight:700">REPEAT</div>
+                  <div style="color:#FFF;font-weight:700;margin-top:3px">None ›</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="fabfloat">+</div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Quick-create bar plus the "more options" grid — title-only default path.</div>
+    </div>
+
+    <!-- ══ 7. EVENING CLOSE ══ -->
+    <div class="cell">
+      <h2>07 · EVENING CLOSE</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="lbl">FRIDAY, DECEMBER 25</div>
+              <div style="font-size:22px;font-weight:800;letter-spacing:-.4px;margin:4px 0 14px">Evening close</div>
+              <div class="eg">
+                <div class="stat d">
+                  <div class="v">6</div>
+                  <div class="l">FINISHED</div>
+                </div>
+                <div class="stat s">
+                  <div class="v">1</div>
+                  <div class="l">SLIPPED</div>
+                </div>
+              </div>
+              <div class="tm">
+                <div class="l">TOMORROW'S ONE THING</div>
+                <div class="v">Finish the widget set</div>
+              </div>
+              <button class="btn">✦ Analyze with Milos</button>
+              <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:12px">
+                🌆 Leave a little room for the unexpected.</div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">Review with Milos</span></div>
+              <div class="msg me">How did today go?</div>
+              <div class="msg ai">You finished 6 of 7 and the one that slipped was low importance. That's a strong day —
+                start tomorrow with the contract.</div>
+            </div>
+          </div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Evening close with the AI reflection deep-link and your pinned gentle-note copy.</div>
+    </div>
+
+    <!-- ══ 8. OVERDUE ══ -->
+    <div class="cell">
+      <h2>08 · OVERDUE ROLLOVER</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w" style="border-left:4px solid var(--danger)">
+              <div class="hd"><span class="lbl" style="color:var(--danger)">OVERDUE · DEC 23</span>
+                <span class="pill" style="background:var(--dangerSoft);color:var(--danger)">2</span>
+              </div>
+              <div class="task">
+                <div class="ck"></div>
+                <div class="b">
+                  <div class="t1">Pay the invoice</div>
+                  <div class="t2" style="color:var(--danger)">2 days late</div>
+                </div>
+                <button class="mini ok">Move</button>
+              </div>
+              <div class="task">
+                <div class="ck"></div>
+                <div class="b">
+                  <div class="t1">Send the contract</div>
+                  <div class="t2" style="color:var(--danger)">2 days late · HIGH</div>
+                </div>
+                <button class="mini ok">Move</button>
+              </div>
+              <button class="btn" style="background:var(--ink);color:#FFF">Move all to Today</button>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">ARCHIVE</span><span class="link">Restore</span></div>
+              <div class="nu">
+                <div class="ic" style="background:var(--dangerSoft);color:var(--danger)">✕</div>
+                <div class="b">
+                  <div class="t1">Old task</div>
+                  <div class="t2">Failed · Dec 18</div>
+                </div>
+              </div>
+              <div class="nu">
+                <div class="ic">✓</div>
+                <div class="b">
+                  <div class="t1">Groceries</div>
+                  <div class="t2">Done · Dec 20</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Rollover + archive view with failed and done states.</div>
+    </div>
+
+    <!-- ══ 9. REMINDERS ══ -->
+    <div class="cell">
+      <h2>09 · REMINDERS</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w ink">
+              <div class="lbl">NOTIFICATION</div>
+              <div style="height:10px"></div>
+              <div style="background:var(--card);border-radius:14px;padding:13px">
+                <div style="display:flex;gap:10px;align-items:center">
+                  <div style="width:30px;height:30px;border-radius:9px;background:var(--teal);
+                          display:grid;place-items:center;color:var(--ink);font-weight:800">M</div>
+                  <div style="flex:1">
+                    <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">MILOS · NOW
+                    </div>
+                    <div style="font-size:13.5px;font-weight:700;color:#FFF;margin-top:2px">Review proposal</div>
+                    <div style="font-size:11px;color:var(--onDark)">9:00 — 10:30 · HIGH</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:7px;margin-top:11px">
+                  <button class="mini ok" style="flex:1">Done</button>
+                  <button class="mini sn" style="flex:1">Snooze 15m</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">TODAY'S ALERTS</span><span class="link">4</span></div>
+              <div class="rm">
+                <div class="tm2">9:00</div>
+                <div class="b">
+                  <div class="t1">Review proposal</div>
+                  <div class="t2">Range · hourly repeat</div>
+                </div>
+                <div class="act"><button class="mini ok">✓</button><button class="mini sn">z</button></div>
+              </div>
+              <div class="rm">
+                <div class="tm2">10:30</div>
+                <div class="b">
+                  <div class="t1">End of window</div>
+                  <div class="t2">Range end</div>
+                </div>
+                <div class="act"><button class="mini ok">✓</button><button class="mini sn">z</button></div>
+              </div>
+              <div class="rm">
+                <div class="tm2">14:00</div>
+                <div class="b">
+                  <div class="t1">Call the bank</div>
+                  <div class="t2">Fixed · NORMAL</div>
+                </div>
+                <div class="act"><button class="mini ok">✓</button><button class="mini sn">z</button></div>
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">HIGH importance</span></div>
+              <div style="font-size:11.5px;color:var(--onDark)">Repeats every 15 min through the window. NORMAL and
+                IMPORTANT only alert at start and end.</div>
+            </div>
+          </div>
+          <div class="nav">
+            <a class="on" href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Reminder density rules and foreground Done / Snooze actions from <code>ReminderService</code>.
+      </div>
+    </div>
+
+    <!-- ══ 10. AI CHAT ══ -->
+    <div class="cell">
+      <h2>10 · AI CHAT</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="hd"><span class="lbl">MILOS</span><span class="link">＋ New</span></div>
+              <div class="msg me">What should I do next?</div>
+              <div class="msg ai">Your focus task is the proposal — it's HIGH and the window closes at 10:30. Knock out
+                Asr first, it's still open.</div>
+              <div style="background:var(--tealSoft);border-radius:12px;padding:10px;margin-top:4px">
+                <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--tealInk)">PROPOSED ACTIONS
+                </div>
+                <div style="font-size:12px;font-weight:700;color:var(--ink);margin-top:5px">Update · "Review proposal" →
+                  start 9:00</div>
+                <div style="display:flex;gap:6px;margin-top:8px">
+                  <button class="mini ok">Apply</button>
+                  <button class="mini sn">Skip</button>
+                </div>
+              </div>
+              <div class="chips">
+                <span class="chip">Progress analysis</span>
+                <span class="chip">Plan tomorrow</span>
+                <span class="chip">What slipped?</span>
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">Thinking…</span><span class="link">4s</span></div>
+              <div style="font-size:11.5px;color:var(--onDark);line-height:1.5">
+                Checked 7 tasks, 5 prayers and a 12-day streak. Composing a plan…</div>
+              <div class="track">
+                <div class="fill" style="width:35%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Streaming chat with the <code>&lt;&lt;ACTIONS_JSON&gt;&gt;</code> approval panel and suggestion
+        chips.</div>
+    </div>
+
+    <!-- ══ 11. MEMORY ══ -->
+    <div class="cell">
+      <h2>11 · MEMORY</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w">
+              <div class="hd"><span class="lbl">MEMORY · 5 FACTS</span><span class="link">＋ Add</span></div>
+              <div class="nu">
+                <div class="ic">◆</div>
+                <div class="b">
+                  <div class="t1">Prefers morning deep work</div>
+                  <div class="t2">Stored twice</div>
+                </div>
+                <span class="pill n">2×</span>
+              </div>
+              <div class="nu">
+                <div class="ic">◆</div>
+                <div class="b">
+                  <div class="t1">Workout on odd days</div>
+                  <div class="t2">Stored once</div>
+                </div>
+              </div>
+              <div class="nu">
+                <div class="ic">◆</div>
+                <div class="b">
+                  <div class="t1">Reading at night, not before Asr</div>
+                  <div class="t2">Stored once</div>
+                </div>
+              </div>
+              <div class="nu">
+                <div class="ic">◆</div>
+                <div class="b">
+                  <div class="t1">Sunday is family day</div>
+                  <div class="t2">Stored once</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w ink">
+              <div class="hd"><span class="t">Ask Milos</span></div>
+              <div class="qa">
+                <input placeholder="Tell me something…" style="border-color:var(--teal)" />
+                <div class="fab">↑</div>
+              </div>
+              <div style="font-size:11px;color:var(--onDark);margin-top:10px">Facts are deduped and can be recalled in
+                chat.</div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a class="on" href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">MemoryStore facts with the dedupe count — mirrors <code>memory_page.dart</code>.</div>
+    </div>
+
+    <!-- ══ 12. DASHBOARD ══ -->
+    <div class="cell">
+      <h2>12 · DASHBOARD</h2>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span class="r">▮▮▮ ⌁ 82%</span></div>
+          <div class="scroll">
+            <div class="w ink">
+              <div class="hd"><span class="t">Dashboard</span><span class="link">✦ Coach</span></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div style="background:var(--card);border-radius:12px;padding:11px">
+                  <div style="font-size:28px;font-weight:800;letter-spacing:-1px;color:var(--teal)">70%</div>
+                  <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">DONE TODAY</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:11px">
+                  <div style="font-size:28px;font-weight:800;letter-spacing:-1px;color:#FFF">7 / 10</div>
+                  <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">TASKS</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:11px">
+                  <div style="font-size:28px;font-weight:800;letter-spacing:-1px;color:var(--danger)">1</div>
+                  <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">FAILED</div>
+                </div>
+                <div style="background:var(--card);border-radius:12px;padding:11px">
+                  <div style="font-size:28px;font-weight:800;letter-spacing:-1px;color:var(--amber)">2</div>
+                  <div style="font-size:9.5px;letter-spacing:1px;font-weight:700;color:var(--onDark)">OVERDUE</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">7-DAY CONSISTENCY</span></div>
+              <div style="display:flex;align-items:flex-end;gap:7px;height:78px">
+                <div style="flex:1;height:60%;background:var(--teal);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:80%;background:var(--teal);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:45%;background:var(--border);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:90%;background:var(--teal);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:100%;background:var(--amber);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:30%;background:var(--border);border-radius:4px 4px 2px 2px"></div>
+                <div style="flex:1;height:70%;background:var(--teal);border-radius:4px 4px 2px 2px"></div>
+              </div>
+              <div style="display:flex;gap:7px;margin-top:5px">
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">M</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">T</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">W</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">T</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">F</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">S</span>
+                <span style="flex:1;text-align:center;font-size:9px;font-weight:700;color:var(--muted)">S</span>
+              </div>
+            </div>
+
+            <div class="w">
+              <div class="hd"><span class="lbl">LIFESTYLE HIGHLIGHTS</span></div>
+              <div class="nu">
+                <div class="ic">☪</div>
+                <div class="b">
+                  <div class="t1">Prayers</div>
+                  <div class="t2">4 / 5 today · 148 all-time Fajr</div>
+                </div>
+              </div>
+              <div class="nu">
+                <div class="ic">🔥</div>
+                <div class="b">
+                  <div class="t1">Streak</div>
+                  <div class="t2">12 days</div>
+                </div>
+              </div>
+              <div class="nu">
+                <div class="ic">🎯</div>
+                <div class="b">
+                  <div class="t1">Learning</div>
+                  <div class="t2">Flutter Advanced · 50%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="nav">
+            <a href="#"><span class="g">☑</span>Tasks</a>
+            <a href="#"><span class="g">✿</span>Habits</a>
+            <a class="on" href="#"><span class="g">▤</span>Dashboard</a>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="meta">Metrics grid, 7-day bar chart, prayers breakdown and the learning section.</div>
+    </div>
+
+  </div>
+
+  <script>
+    // Interactive checks — mirrors the tap-to-complete behaviour in the app.
+    document.querySelectorAll('.ck, .p').forEach(function (el) {
+      el.addEventListener('click', function () {
+        el.classList.toggle('done');
+        if (el.classList.contains('ck')) el.textContent = el.classList.contains('done') ? '✓' : '';
+      });
+    });
+  </script>
+
+</body>
+
+</html>
