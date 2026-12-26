@@ -24,8 +24,8 @@ class TaskListWidget : MilosWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         val data = HomeWidgetPlugin.getData(context)
-        val label = data.getString("tasks_label").orDefault("TODAY")
-        val raw = data.getString("tasks_rows").orDefault("")
+        val label = data.getString("tasks_label").orFallback("TODAY")
+        val raw = data.getString("tasks_rows").orFallback("")
         val total = data.getInt("tasks_total", 0)
         val done = data.getInt("tasks_done", 0)
 
@@ -39,7 +39,10 @@ class TaskListWidget : MilosWidgetProvider() {
                 views.addView(
                     R.id.w_tl_rows,
                     RemoteViews(context.packageName, R.layout.w_row_task).apply {
-                        setTextViewText(R.id.w_row_title, R.string.w_empty_tasks)
+                        setTextViewText(
+                            R.id.w_row_title,
+                            context.getString(R.string.w_empty_tasks),
+                        )
                         setTextViewText(R.id.w_row_time, "")
                         setTextViewText(R.id.w_row_check, "")
                         setInt(
@@ -57,7 +60,7 @@ class TaskListWidget : MilosWidgetProvider() {
 
             views.setViewScaleX(
                 R.id.w_tl_fill,
-                if (total <= 0) 0.001f else (done.toFloat() / total).coerceIn(0.02f, 1f),
+                if (total <= 0) 0.02f else (done.toFloat() / total).coerceIn(0.02f, 1f),
             )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
@@ -91,7 +94,7 @@ class TaskListWidget : MilosWidgetProvider() {
         index: Int,
         row: Row,
     ): RemoteViews = RemoteViews(context.packageName, R.layout.w_row_task).apply {
-        setTextViewText(R.id.w_row_title, clip(row.title, 28))
+        setTextViewText(R.id.w_row_title, clipText(row.title, 28))
         setTextViewText(R.id.w_row_time, row.time)
         setTextViewText(R.id.w_row_check, if (row.done) "✓" else "")
         setInt(
@@ -108,7 +111,12 @@ class TaskListWidget : MilosWidgetProvider() {
         val tap = if (row.taskId.isEmpty()) {
             openAppIntent(context, appWidgetId * 10 + index)
         } else {
-            actionIntent(context, appWidgetId * 10 + index, "completeTask", row.taskId)
+            actionIntent(
+                context,
+                appWidgetId * 10 + index,
+                "completeTask",
+                row.taskId,
+            )
         }
         setOnClickPendingIntent(R.id.w_row_title, tap)
     }
