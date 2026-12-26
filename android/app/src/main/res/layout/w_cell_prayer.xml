@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One prayer circle + name. Tap checks the prayer. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingTop="2dp">
+
+    <TextView
+        android:id="@+id/w_p_dot"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:gravity="center"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:textColor="@color/w_ink"
+        android:background="@drawable/w_dot_idle"
+        android:text="" />
+
+    <TextView
+        android:id="@+id/w_p_name"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/w_on_dark"
+        android:textSize="8sp"
+        android:textStyle="bold"
+        android:maxLines="1" />
+</LinearLayout>
