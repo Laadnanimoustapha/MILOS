@@ -54,73 +54,85 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- ── Home screen widgets ─────────────────────────────────────────
-             Each provider is what the Android widget picker lists. The
-             Dart side (lib/widget_service.dart) pushes data and calls
-             HomeWidget.updateWidget(name: ...) to refresh them. -->
+        <!-- Home screen widgets, built from scratch from the designs in
+             "codegpt designe/07-widget-set.html" (phones 01-05).
+             lib/home_widgets.dart pushes data over a MethodChannel into the
+             milos_home_widgets preferences file; providers only read it. -->
         <receiver
-            android:name=".widgets.TaskListWidget"
+            android:name=".widgets.NextUpWidget"
             android:exported="true"
-            android:label="@string/w_task_list_name">
+            android:label="@string/hw_next_up_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/w_task_list_info" />
+                android:resource="@xml/hw_next_up_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.TasksWidget"
+            android:exported="true"
+            android:label="@string/hw_tasks_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hw_tasks_info" />
         </receiver>
 
         <receiver
             android:name=".widgets.PrayersWidget"
             android:exported="true"
-            android:label="@string/w_prayers_name">
+            android:label="@string/hw_prayers_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/w_prayers_info" />
+                android:resource="@xml/hw_prayers_info" />
         </receiver>
 
         <receiver
             android:name=".widgets.StreakWidget"
             android:exported="true"
-            android:label="@string/w_streak_name">
+            android:label="@string/hw_streak_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/w_streak_info" />
+                android:resource="@xml/hw_streak_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.SkillWidget"
+            android:exported="true"
+            android:label="@string/hw_skill_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/hw_skill_info" />
         </receiver>
 
         <receiver
             android:name=".widgets.ProgressWidget"
             android:exported="true"
-            android:label="@string/w_progress_name">
+            android:label="@string/hw_progress_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/w_progress_info" />
+                android:resource="@xml/hw_progress_info" />
         </receiver>
 
+        <!-- Queues taps from widget buttons (task check, prayer circle). -->
         <receiver
-            android:name=".widgets.FocusWidget"
-            android:exported="true"
-            android:label="@string/w_focus_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/w_focus_info" />
-        </receiver>
-
-        <!-- Receives taps on widget buttons that run app logic. -->
-        <receiver
-            android:name=".widgets.MilosWidgetActionReceiver"
+            android:name=".widgets.WidgetActionReceiver"
             android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:

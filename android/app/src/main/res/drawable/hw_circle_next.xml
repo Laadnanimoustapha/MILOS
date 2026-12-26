@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Next due circle: ink ring on the surface it sits on (paper cards). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/hw_paper" />
+    <stroke android:width="2dp" android:color="@color/hw_ink" />
+</shape>

@@ -2,20 +2,18 @@ package com.example.milos.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
-import android.graphics.Color
 import android.widget.RemoteViews
 import com.example.milos.R
 
 /**
- * Prayers widget — the five daily prayers as tappable circles.
+ * Prayers widget (design phone 03): the five daily prayers as circles.
+ * Done = teal with a check, next due = ink ring, otherwise idle.
+ * Tapping any circle queues an "incrementPrayer" action with its index
+ * (extra counts beyond the first are shown as "+1" by the name).
  *
- * Data contract (lib/widget_service.dart):
- *   prayers_counts String  "1,2,0,0,0" — times prayed per prayer, in order
- *   prayers_label  String  header, e.g. "PRAYERS TODAY"
- *   prayers_next   String  "3/5"
- *   prayers_note   String  pending prayer names, or the all-done message
- *
- * Tapping circle N increments that prayer via the `incrementPrayer` action.
+ * Keys (written by lib/home_widgets.dart):
+ *   pr_header, pr_count_text, pr_caption, pr_pct (Int)
+ *   pr_name_N, pr_count_N (Int) for N in 0..4
  */
 class PrayersWidget : MilosWidgetProvider() {
 
@@ -24,77 +22,72 @@ class PrayersWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = widgetData(context)
-        val counts = parseCounts(str(data, "prayers_counts"))
-        val count = counts.count { it > 0 }
+        val prefs = prefs(context)
+        val counts = IntArray(COUNT) { num(prefs, "pr_count_$it") }
+        val nextIndex = counts.indexOfFirst { it == 0 }
 
         for (appWidgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.w_prayers)
+            val views = RemoteViews(context.packageName, R.layout.hw_prayers)
+            val open = openAppIntent(context, appWidgetId)
 
-            views.removeAllViews(R.id.w_pr_row)
+            str(prefs, "pr_header").takeIf { it.isNotEmpty() }?.let {
+                views.setTextViewText(R.id.hw_pr_header, it)
+            }
+            views.setTextViewText(
+                R.id.hw_pr_count,
+                str(prefs, "pr_count_text", "${counts.count { it > 0 }} / $COUNT"),
+            )
 
-            val names = context.resources.getStringArray(R.array.w_prayer_names)
-            counts.forEachIndexed { index, value ->
-                views.addView(R.id.w_pr_row, cell(context, appWidgetId, index, value, names))
+            for (slot in 0 until COUNT) {
+                val count = counts[slot]
+                val name = str(prefs, "pr_name_$slot")
+                views.setTextViewText(
+                    names[slot],
+                    name + if (count > 1) " +${count - 1}" else "",
+                )
+                when {
+                    count > 0 -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_done)
+                        views.setTextViewText(dots[slot], "✓")
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
+                    }
+                    slot == nextIndex -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_next)
+                        views.setTextViewText(dots[slot], "+")
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
+                    }
+                    else -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_idle)
+                        views.setTextViewText(dots[slot], "+")
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_teal_ink))
+                    }
+                }
+                views.setOnClickPendingIntent(
+                    dots[slot],
+                    actionIntent(context, appWidgetId, slot, "incrementPrayer", "$slot"),
+                )
             }
 
-            views.setTextViewText(R.id.w_pr_count, "$count/$PRAYER_COUNT")
-            views.setTextViewText(
-                R.id.w_pr_next,
-                clipText(str(data, "prayers_note"), 40),
+            views.setProgressBar(
+                R.id.hw_pr_bar,
+                100,
+                num(prefs, "pr_pct").coerceIn(0, 100),
+                false,
             )
-
-            // Tapping anywhere else opens the app.
-            views.setOnClickPendingIntent(
-                R.id.w_pr_row,
-                openAppIntent(context, appWidgetId),
-            )
+            views.setTextViewText(R.id.hw_pr_caption, clip(str(prefs, "pr_caption"), 44))
+            views.setOnClickPendingIntent(R.id.hw_pr_root, open)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 
-    private fun parseCounts(raw: String): List<Int> {
-        val parts = raw.split(",").map { it.trim().toIntOrNull() ?: 0 }
-        return List(PRAYER_COUNT) { parts.getOrElse(it) { 0 } }
-    }
-
-    private fun cell(
-        context: Context,
-        appWidgetId: Int,
-        index: Int,
-        count: Int,
-        names: Array<String>,
-    ): RemoteViews = RemoteViews(context.packageName, R.layout.w_cell_prayer).apply {
-        val done = count > 0
-        setTextViewText(R.id.w_p_dot, if (done) "✓" else "")
-        setInt(
-            R.id.w_p_dot,
-            "setBackgroundResource",
-            if (done) R.drawable.w_dot_done else R.drawable.w_dot_idle,
-        )
-        setInt(
-            R.id.w_p_dot,
-            "setTextColor",
-            if (done) Color.parseColor("#141414") else Color.parseColor("#0A6B60"),
-        )
-        setTextViewText(
-            R.id.w_p_name,
-            names.getOrElse(index) { "" } + if (count > 1) " +${count - 1}" else "",
-        )
-
-        setOnClickPendingIntent(
-            R.id.w_p_dot,
-            actionIntent(
-                context,
-                appWidgetId * 10 + index,
-                "incrementPrayer",
-                "$index",
-            ),
-        )
-    }
-
     private companion object {
-        const val PRAYER_COUNT = 5
+        const val COUNT = 5
+        val dots = intArrayOf(
+            R.id.hw_pr_dot0, R.id.hw_pr_dot1, R.id.hw_pr_dot2, R.id.hw_pr_dot3, R.id.hw_pr_dot4,
+        )
+        val names = intArrayOf(
+            R.id.hw_pr_name0, R.id.hw_pr_name1, R.id.hw_pr_name2, R.id.hw_pr_name3, R.id.hw_pr_name4,
+        )
     }
 }

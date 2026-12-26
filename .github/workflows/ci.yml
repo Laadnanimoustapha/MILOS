@@ -216,7 +216,7 @@ jobs:
       - name: Check out redesign branch
         uses: actions/checkout@v4
         with:
-          ref: arena/31857bd9-milos
+          ref: arena/ee1a9dc7-milos
           path: head
 
       - name: Set up Flutter

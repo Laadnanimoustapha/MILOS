@@ -1,0 +1,105 @@
+package com.example.milos.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.view.View
+import android.widget.RemoteViews
+import com.example.milos.R
+
+/**
+ * Skill Progress widget (design phone 05, ink learning panel): the
+ * active learning skill, its effective percentage and a window of
+ * skill steps (done / current / upcoming).
+ *
+ * Keys (written by lib/home_widgets.dart):
+ *   sl_header, sl_name, sl_sub, sl_pct_label, sl_pct (Int)
+ *   for rows 0..3, when a step is shown:
+ *   sl_step_title_N, sl_step_date_N, sl_step_mark_N,
+ *   sl_step_state_N ("done"|"current"|"todo")
+ */
+class SkillWidget : MilosWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        val prefs = prefs(context)
+        for (appWidgetId in appWidgetIds) {
+            val views = RemoteViews(context.packageName, R.layout.hw_skill)
+            val open = openAppIntent(context, appWidgetId)
+
+            str(prefs, "sl_header").takeIf { it.isNotEmpty() }?.let {
+                views.setTextViewText(R.id.hw_sl_header, it)
+            }
+            views.setTextViewText(R.id.hw_sl_name, clip(str(prefs, "sl_name"), 40))
+            views.setTextViewText(R.id.hw_sl_sub, clip(str(prefs, "sl_sub"), 48))
+            str(prefs, "sl_pct_label").takeIf { it.isNotEmpty() }?.let {
+                views.setTextViewText(R.id.hw_sl_pct_label, it)
+            }
+            views.setTextViewText(R.id.hw_sl_pct, "${num(prefs, "sl_pct").coerceIn(0, 100)}%")
+
+            for (slot in 0 until ROWS) {
+                val title = str(prefs, "sl_step_title_$slot")
+                if (title.isEmpty()) {
+                    views.setViewVisibility(rows[slot], View.GONE)
+                    continue
+                }
+                views.setViewVisibility(rows[slot], View.VISIBLE)
+                views.setTextViewText(titles[slot], clip(title, 42))
+                views.setTextViewText(dates[slot], str(prefs, "sl_step_date_$slot"))
+                views.setTextViewText(marks[slot], str(prefs, "sl_step_mark_$slot"))
+
+                val state = str(prefs, "sl_step_state_$slot", "todo")
+                val (bg, markColor, titleColor) = when (state) {
+                    "done" -> Triple(
+                        R.drawable.hw_step_done,
+                        R.color.hw_teal_ink,
+                        R.color.hw_on_dark,
+                    )
+                    "current" -> Triple(
+                        R.drawable.hw_step_current,
+                        R.color.hw_paper,
+                        R.color.hw_paper,
+                    )
+                    else -> Triple(
+                        R.drawable.hw_step_idle,
+                        R.color.hw_on_dark,
+                        R.color.hw_paper,
+                    )
+                }
+                views.setInt(marks[slot], "setBackgroundResource", bg)
+                views.setInt(marks[slot], "setTextColor", color(context, markColor))
+                views.setInt(titles[slot], "setTextColor", color(context, titleColor))
+            }
+
+            views.setProgressBar(
+                R.id.hw_sl_bar,
+                100,
+                num(prefs, "sl_pct").coerceIn(0, 100),
+                false,
+            )
+            views.setOnClickPendingIntent(R.id.hw_sl_root, open)
+
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+    }
+
+    private companion object {
+        const val ROWS = 4
+        val rows = intArrayOf(
+            R.id.hw_sl_step0, R.id.hw_sl_step1, R.id.hw_sl_step2, R.id.hw_sl_step3,
+        )
+        val marks = intArrayOf(
+            R.id.hw_sl_mark0, R.id.hw_sl_mark1, R.id.hw_sl_mark2, R.id.hw_sl_mark3,
+        )
+        val titles = intArrayOf(
+            R.id.hw_sl_step_title0, R.id.hw_sl_step_title1,
+            R.id.hw_sl_step_title2, R.id.hw_sl_step_title3,
+        )
+        val dates = intArrayOf(
+            R.id.hw_sl_step_date0, R.id.hw_sl_step_date1,
+            R.id.hw_sl_step_date2, R.id.hw_sl_step_date3,
+        )
+    }
+}

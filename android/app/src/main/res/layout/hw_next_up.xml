@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Next Up widget. Design: "codegpt designe/07-widget-set.html" phone 01.
+     Static layout: every row is a fixed view, the provider only sets
+     text and click targets. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hw_nu_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/hw_card_paper"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/hw_nu_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="NEXT UP"
+        android:textColor="@color/hw_teal_ink"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <!-- Focus task row -->
+    <LinearLayout
+        android:id="@+id/hw_nu_focus_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/hw_nu_focus_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/hw_icon_soft"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="@color/hw_teal_ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hw_nu_focus_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Focus task"
+                android:textColor="@color/hw_ink"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_nu_focus_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/hw_muted"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="@color/hw_teal"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:background="@color/hw_border" />
+
+    <!-- Prayers row -->
+    <LinearLayout
+        android:id="@+id/hw_nu_prayers_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/hw_nu_prayers_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/hw_icon_soft"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/hw_teal_ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hw_nu_prayers_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/hw_ink"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_nu_prayers_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/hw_muted"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="+"
+            android:textColor="@color/hw_teal"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="10dp"
+        android:background="@color/hw_border" />
+
+    <!-- Next habit row -->
+    <LinearLayout
+        android:id="@+id/hw_nu_habit_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/hw_nu_habit_icon"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/hw_icon_soft"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="@color/hw_teal_ink"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="10dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/hw_nu_habit_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Next habit"
+                android:textColor="@color/hw_ink"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/hw_nu_habit_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/hw_muted"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="+"
+            android:textColor="@color/hw_teal"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

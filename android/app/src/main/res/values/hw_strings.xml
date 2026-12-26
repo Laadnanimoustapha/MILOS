@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Names/descriptions shown by the Android widget picker. Layout
+         labels are also set (localized) from Dart before first paint, so
+         the English text here is only the pre-push fallback. -->
+    <string name="hw_next_up_name">Next Up</string>
+    <string name="hw_next_up_desc">Focus task, remaining prayers and next habit.</string>
+
+    <string name="hw_tasks_name">Today\'s Tasks</string>
+    <string name="hw_tasks_desc">Today\'s tasks with completion state. Tap a circle to finish a task.</string>
+
+    <string name="hw_prayers_name">Prayers</string>
+    <string name="hw_prayers_desc">The five daily prayers. Tap a circle to log a prayer.</string>
+
+    <string name="hw_streak_name">Streak</string>
+    <string name="hw_streak_desc">Current streak and this week\'s consistency.</string>
+
+    <string name="hw_skill_name">Skill Progress</string>
+    <string name="hw_skill_desc">Learning skill steps and effective progress.</string>
+
+    <string name="hw_progress_name">Daily Progress</string>
+    <string name="hw_progress_desc">How much of today is done, and your streak.</string>
+
+    <string name="hw_today_tasks_fallback">TODAY</string>
+    <string name="hw_prayers_fallback">PRAYERS TODAY</string>
+    <string name="hw_check">DONE</string>
+</resources>
