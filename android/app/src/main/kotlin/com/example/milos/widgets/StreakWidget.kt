@@ -6,12 +6,13 @@ import android.widget.RemoteViews
 import com.example.milos.R
 
 /**
- * Streak widget — flame tile, big count, seven day circles.
+ * Streak widget (design phone 04, ink panel): flame tile, big count,
+ * this-week bar and the seven day dots. Today keeps the ink ring;
+ * done days are teal with a check.
  *
- * Data contract (lib/widget_service.dart):
- *   streak_count Int
- *   streak_days  String  "1,1,1,0,0" — Mon..Sun, 1 = done
- *   streak_today Int     weekday index 0..6 to ring as "today"
+ * Keys (written by lib/home_widgets.dart):
+ *   sk_header, sk_count (Int), sk_pct (Int: done days this week, 0..100),
+ *   sk_today (Int 0=Mon..6=Sun), sk_day_N (Int 0/1) for N in 0..6
  */
 class StreakWidget : MilosWidgetProvider() {
 
@@ -20,39 +21,57 @@ class StreakWidget : MilosWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        val data = widgetData(context)
-        val count = num(data, "streak_count")
-        val days = parseFlags(str(data, "streak_days"))
-        val today = num(data, "streak_today", -1)
+        val prefs = prefs(context)
+        val today = num(prefs, "sk_today", -1)
 
         for (appWidgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.w_streak)
+            val views = RemoteViews(context.packageName, R.layout.hw_streak)
+            val open = openAppIntent(context, appWidgetId)
 
-            views.removeAllViews(R.id.w_sk_days)
-            days.forEachIndexed { index, done ->
-                views.addView(R.id.w_sk_days, dayCell(context, index, done, index == today))
+            str(prefs, "sk_header").takeIf { it.isNotEmpty() }?.let {
+                views.setTextViewText(R.id.hw_sk_header, it)
+            }
+            views.setTextViewText(R.id.hw_sk_count, num(prefs, "sk_count").toString())
+
+            for (slot in 0 until DAYS) {
+                val done = num(prefs, "sk_day_$slot") != 0
+                when {
+                    done -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_done)
+                        views.setTextViewText(dots[slot], "✓")
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
+                    }
+                    slot == today -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_next)
+                        views.setTextViewText(dots[slot], LETTERS[slot])
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_ink))
+                    }
+                    else -> {
+                        views.setInt(dots[slot], "setBackgroundResource", R.drawable.hw_circle_dark)
+                        views.setTextViewText(dots[slot], LETTERS[slot])
+                        views.setInt(dots[slot], "setTextColor", color(context, R.color.hw_on_dark))
+                    }
+                }
             }
 
-            views.setTextViewText(R.id.w_sk_count, count.toString())
-            views.setOnClickPendingIntent(R.id.w_sk_count, openAppIntent(context, appWidgetId))
+            views.setProgressBar(
+                R.id.hw_sk_bar,
+                100,
+                num(prefs, "sk_pct").coerceIn(0, 100),
+                false,
+            )
+            views.setOnClickPendingIntent(R.id.hw_sk_root, open)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 
-    private fun parseFlags(raw: String): List<Int> {
-        val parts = raw.split(",").map { it.trim().toIntOrNull() ?: 0 }
-        return List(DAY_COUNT) { parts.getOrElse(it) { 0 } }
-    }
-
-    private fun dayCell(
-        context: Context,
-        index: Int,
-        done: Int,
-        isToday: Boolean,
-    ): RemoteViews = WidgetCells.day(context, index, done, isToday)
-
     private companion object {
-        const val DAY_COUNT = 7
+        const val DAYS = 7
+        val LETTERS = arrayOf("M", "T", "W", "T", "F", "S", "S")
+        val dots = intArrayOf(
+            R.id.hw_sk_dot0, R.id.hw_sk_dot1, R.id.hw_sk_dot2, R.id.hw_sk_dot3,
+            R.id.hw_sk_dot4, R.id.hw_sk_dot5, R.id.hw_sk_dot6,
+        )
     }
 }

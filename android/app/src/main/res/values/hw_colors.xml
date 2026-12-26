@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home widget palette. Values match lib/app_theme.dart tokens and
+         the paper/ink/teal variables in
+         "codegpt designe/07-widget-set.html". -->
+    <color name="hw_paper">#F5F2E9</color>
+    <color name="hw_ink">#141414</color>
+    <color name="hw_card">#1E1E1E</color>
+    <color name="hw_teal">#18BFAE</color>
+    <color name="hw_teal_deep">#0E3B37</color>
+    <color name="hw_teal_ink">#0A6B60</color>
+    <color name="hw_teal_soft">#D9F5F2</color>
+    <color name="hw_amber">#E8951E</color>
+    <color name="hw_amber_deep">#4A3410</color>
+    <color name="hw_muted">#5E5A52</color>
+    <color name="hw_on_dark">#A8A8A8</color>
+    <color name="hw_border">#E2DDD0</color>
+    <color name="hw_pill_blue">#DCEAF0</color>
+    <color name="hw_pill_blue_ink">#2A6A80</color>
+    <!-- rgba(255,255,255,.18) composited over hw_ink, for tracks on ink. -->
+    <color name="hw_track_ink">#3D3D3D</color>
+</resources>

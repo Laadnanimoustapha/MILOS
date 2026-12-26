@@ -8,7 +8,7 @@ import 'auth_service.dart';
 import 'login_page.dart';
 import 'reminder_service.dart';
 import 'today_page.dart';
-import 'widget_service.dart';
+import 'home_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +52,7 @@ class _MilosAppState extends State<MilosApp> {
     });
     // Fill the home screen widgets on every cold start so they are never
     // showing stale data from the previous session.
-    unawaited(WidgetService.refreshAll());
+    unawaited(HomeWidgets.refreshAll(arabic: _language == AppLanguage.arabic));
   }
 
   Future<void> _setLanguage(AppLanguage language) async {
