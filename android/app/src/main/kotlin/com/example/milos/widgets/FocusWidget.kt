@@ -23,23 +23,29 @@ class FocusWidget : MilosWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         val data = HomeWidgetPlugin.getData(context)
-        val title = data.getString("focus_title").orDefault("")
+        val title = data.getString("focus_title").orFallback("")
 
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.w_focus)
 
             if (title.isEmpty()) {
-                views.setTextViewText(R.id.w_fc_title, R.string.w_no_focus)
+                views.setTextViewText(R.id.w_fc_title, context.getString(R.string.w_no_focus))
                 views.setTextViewText(R.id.w_fc_meta, "")
                 views.setTextViewText(R.id.w_fc_window, "")
                 views.setViewVisibility(R.id.w_fc_done, android.view.View.GONE)
             } else {
-                views.setTextViewText(R.id.w_fc_title, clip(title, 60))
-                views.setTextViewText(R.id.w_fc_window, data.getString("focus_window").orDefault(""))
-                views.setTextViewText(R.id.w_fc_meta, data.getString("focus_meta").orDefault(""))
+                views.setTextViewText(R.id.w_fc_title, clipText(title, 60))
+                views.setTextViewText(
+                    R.id.w_fc_window,
+                    data.getString("focus_window").orFallback(""),
+                )
+                views.setTextViewText(
+                    R.id.w_fc_meta,
+                    data.getString("focus_meta").orFallback(""),
+                )
                 views.setViewVisibility(R.id.w_fc_done, android.view.View.VISIBLE)
 
-                val taskId = data.getString("focus_id").orDefault("")
+                val taskId = data.getString("focus_id").orFallback("")
                 views.setOnClickPendingIntent(
                     R.id.w_fc_done,
                     if (taskId.isEmpty()) {
