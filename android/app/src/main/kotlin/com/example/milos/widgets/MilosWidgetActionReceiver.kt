@@ -21,7 +21,7 @@ class MilosWidgetActionReceiver : BroadcastReceiver() {
         val args = intent.getStringArrayListExtra("args") ?: arrayListOf()
 
         val data = HomeWidgetPlugin.getData(context)
-        val queue = data.getString("pending_actions").orEmpty()
+        val queue = data.getString("pending_actions", "") ?: ""
         val entry = listOf(action, args.joinToString(SEP)).joinToString(SEP)
 
         data.edit()
