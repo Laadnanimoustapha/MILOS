@@ -26,7 +26,7 @@ class PrayersWidget : MilosWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         val data = HomeWidgetPlugin.getData(context)
-        val counts = parseCounts(data.getString("prayers_counts").orDefault(""))
+        val counts = parseCounts(data.getString("prayers_counts").orFallback(""))
         val count = counts.count { it > 0 }
 
         for (appWidgetId in appWidgetIds) {
@@ -39,10 +39,10 @@ class PrayersWidget : MilosWidgetProvider() {
                 views.addView(R.id.w_pr_row, cell(context, appWidgetId, index, value, names))
             }
 
-            views.setTextViewText(R.id.w_pr_count, "$count/5")
+            views.setTextViewText(R.id.w_pr_count, "$count/$PRAYER_COUNT")
             views.setTextViewText(
                 R.id.w_pr_next,
-                data.getString("prayers_note").orDefault("").let { clip(it, 40) },
+                clipText(data.getString("prayers_note").orFallback(""), 40),
             )
 
             // Tapping anywhere else opens the app.
@@ -86,7 +86,12 @@ class PrayersWidget : MilosWidgetProvider() {
 
         setOnClickPendingIntent(
             R.id.w_p_dot,
-            actionIntent(context, appWidgetId * 10 + index, "incrementPrayer", "$index"),
+            actionIntent(
+                context,
+                appWidgetId * 10 + index,
+                "incrementPrayer",
+                "$index",
+            ),
         )
     }
 
