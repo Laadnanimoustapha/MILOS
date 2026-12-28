@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'auth_service.dart';
+import 'auth_ui.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({
@@ -78,192 +79,222 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  InputDecoration _inputDecoration({
+    required String label,
+    String? hint,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: kPaper,
+      isDense: false,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 18,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.of(context).padding.top;
-    return Scaffold(
-      backgroundColor: kPaper,
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── Ink hero: wordmark stage the form card rises into ──
+    final textDirection = widget.arabic
+        ? TextDirection.rtl
+        : TextDirection.ltr;
+
+    return AuthLayout(
+      hero: AuthHero(
+        topInset: topInset,
+        title: _t('Welcome back', 'مرحباً بعودتك'),
+        subtitle: _t(
+          'Sign in to sync your tasks & talk with Milos.',
+          'سجّل الدخول لمزامنة مهامك والتحدث مع ميلوس.',
+        ),
+        subtitleDirection: textDirection,
+        arabicTitle: widget.arabic,
+      ),
+      form: Container(
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+        decoration: BoxDecoration(
+          color: kWhite,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: kBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _t('ACCOUNT ACCESS', 'الوصول إلى الحساب'),
+              textDirection: textDirection,
+              style: AppText.overline.copyWith(color: kTealInk),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
+              textInputAction: TextInputAction.next,
+              decoration: _inputDecoration(
+                label: _t('Email', 'البريد الإلكتروني'),
+                hint: _t('you@example.com', 'name@example.com'),
+                prefixIcon: const Icon(
+                  Icons.email_outlined,
+                  color: kTealInk,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _passwordCtrl,
+              obscureText: _obscure,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _loading ? null : _submit(),
+              decoration: _inputDecoration(
+                label: _t('Password', 'كلمة المرور'),
+                hint: _t('Enter your password', 'أدخل كلمة المرور'),
+                prefixIcon: const Icon(
+                  Icons.lock_outline_rounded,
+                  color: kTealInk,
+                ),
+                suffixIcon: IconButton(
+                  tooltip: _t(
+                    _obscure ? 'Show password' : 'Hide password',
+                    _obscure ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                  ),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    color: kMuted,
+                  ),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 14),
               Container(
-                padding: EdgeInsets.fromLTRB(28, topInset + 44, 28, 76),
-                decoration: const BoxDecoration(color: kInk),
-                child: Column(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: kDangerSoft,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  textDirection: textDirection,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: kOnInkSoft,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: Text(
-                          'M',
-                          style: TextStyle(
-                            fontSize: 35,
-                            fontWeight: FontWeight.w800,
-                            color: kInk,
-                          ),
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: kDanger,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        textDirection: textDirection,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          fontWeight: FontWeight.w700,
+                          color: kDanger,
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      _t('Welcome back', 'مرحباً بعودتك'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -1,
-                        color: kWhite,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _t(
-                        'Sign in to sync your tasks & talk with Milos.',
-                        'سجّل الدخول لمزامنة مهامك والتحدث مع ميلوس.',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: kOnInk,
                       ),
                     ),
                   ],
                 ),
               ),
-              // ── Form card, lifted over the hero edge ──
-              Transform.translate(
-                offset: const Offset(0, -48),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 32),
-                  child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 440),
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-                    decoration: BoxDecoration(
-                      color: kWhite,
-                      borderRadius: BorderRadius.circular(AppRadius.xl),
-                      border: Border.all(color: kBorder),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: _t('Email', 'البريد الإلكتروني'),
-                            prefixIcon: const Icon(
-                              Icons.email_outlined,
-                              color: kTeal,
-                            ),
-                          ),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 56,
+              child: FilledButton(
+                onPressed: _loading ? null : _submit,
+                style: FilledButton.styleFrom(
+                  backgroundColor: kTeal,
+                  foregroundColor: kInk,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                child: _loading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: kInk,
                         ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _passwordCtrl,
-                          obscureText: _obscure,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _loading ? null : _submit(),
-                          decoration: InputDecoration(
-                            labelText: _t('Password', 'كلمة المرور'),
-                            prefixIcon: const Icon(
-                              Icons.lock_outline_rounded,
-                              color: kTeal,
-                            ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscure
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: kMuted,
-                              ),
-                              onPressed: () =>
-                                  setState(() => _obscure = !_obscure),
-                            ),
-                          ),
-                        ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: kDangerSoft,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.sm,
-                              ),
-                            ),
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: kDanger,
-                              ),
-                            ),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_t('Sign in', 'تسجيل الدخول')),
+                          const SizedBox(width: 8),
+                          Icon(
+                            widget.arabic
+                                ? Icons.arrow_back_rounded
+                                : Icons.arrow_forward_rounded,
+                            size: 19,
                           ),
                         ],
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          height: 54,
-                          child: FilledButton(
-                            onPressed: _loading ? null : _submit,
-                            child: _loading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Text(_t('Sign in', 'تسجيل الدخول')),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        TextButton(
-                          onPressed: () =>
-                              setState(() => _showServer = !_showServer),
-                          child: Text(
-                            _showServer
-                                ? _t('Hide server URL', 'إخفاء رابط الخادم')
-                                : _t('Server URL', 'رابط الخادم'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kMuted,
-                            ),
-                          ),
-                        ),
-                        if (_showServer)
-                          TextField(
-                            controller: _serverCtrl,
-                            autocorrect: false,
-                            keyboardType: TextInputType.url,
-                            decoration: InputDecoration(
-                              hintText: AuthStore.defaultServerUrl,
-                            ),
-                          ),
-                      ],
-                    ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Divider(color: kBorder),
+            TextButton.icon(
+              onPressed: () => setState(() => _showServer = !_showServer),
+              icon: Icon(
+                _showServer
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.dns_outlined,
+                size: 18,
+              ),
+              label: Text(
+                _showServer
+                    ? _t('Hide server URL', 'إخفاء رابط الخادم')
+                    : _t('Server URL', 'رابط الخادم'),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: kMuted,
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (_showServer) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _serverCtrl,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: _inputDecoration(
+                  label: _t('Server address', 'عنوان الخادم'),
+                  hint: AuthStore.defaultServerUrl,
+                  prefixIcon: const Icon(
+                    Icons.dns_outlined,
+                    color: kTealInk,
                   ),
                 ),
               ),
-              ),
-              ),
             ],
-          ),
+          ],
         ),
       ),
     );
