@@ -77,6 +77,12 @@ Just talk to your AI app:
 - "Show my Spanish skill and check off the second step"
 - "How's my streak?"
 
+## Tool guide for the AI
+
+The server publishes a full guide to every tool as the MCP resource `milos://guide`
+(Markdown source: `rust/src/mcp_guide.md`). Connected clients read it automatically, so you do not
+have to explain the tools yourself. Edit `mcp_guide.md` and redeploy to update it.
+
 ## Tools
 
 | Tool | What it does |
@@ -90,6 +96,12 @@ Just talk to your AI app:
 | `milos_update_task` | Edit any field (title, time, importance, steps, skill steps, ...) |
 | `milos_complete_task` | Mark done / undo |
 | `milos_delete_task` | Soft-delete with tombstone (vanishes from the app too) |
+| `milos_get_daily_report` | Daily report for a day: stored report text plus a live summary (completed, failed, missed, habits, prayers, streak) |
+| `milos_get_task` | Full details of one task or skill by id |
+| `milos_search` | Text search across titles and steps, with or without the archive |
+| `milos_stats` | Totals, completion percent and regular-vs-skill split for a date range (default last 7 days) |
+| `milos_reschedule_overdue` | Move pending overdue tasks (or chosen ids) to a new day, keeping their time |
+| `milos_bulk_complete` | Mark up to 100 tasks or skills done (or undo) in one call |
 
 Notes:
 
