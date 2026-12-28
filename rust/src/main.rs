@@ -2715,19 +2715,34 @@ async fn mcp_process(state: &AppState, auth: &AuthUser, msg: Value) -> Option<Va
                 id,
                 json!({
                     "protocolVersion": client_ver,
-                    "capabilities": { "tools": { "listChanged": false } },
+                    "capabilities": {
+                 "tools": { "listChanged": false },
+          "resources": { "subscribe": false, "listChanged": false }
+             },
                     "serverInfo": {
                         "name": "milos",
                         "version": env!("CARGO_PKG_VERSION")
                     },
                     "instructions": "MILOS personal task & skill manager. Start with milos_today. \
                         Tasks and skills share one id space (skills are tasks with category=learning). \
-                        Timestamps are UTC; dates use YYYY-MM-DD. Importance: normal | important | high."
+                        Timestamps are UTC; dates use YYYY-MM-DD. Importance: normal | important | high. \
+                        Read the resource milos://guide (MILOS MCP guide) for what each tool does and how to use it."
                 }),
             ))
         }
         "ping" => Some(rpc_ok(id, json!({}))),
         "tools/list" => Some(rpc_ok(id, json!({ "tools": mcp_tools() }))),
+        "resources/list" => Some(rpc_ok(id, json!({ "resources": mcp_resources() }))),
+        "resources/read" => {
+            let uri = params.get("uri").and_then(|v| v.as_str()).unwrap_or("");
+            match mcp_resource_text(uri) {
+                Some(text) => Some(rpc_ok(
+             id,
+             json!({ "contents": [{ "uri": uri, "mimeType": MCP_GUIDE_MIME, "text": text }] }),
+                )),
+                None => Some(rpc_err(id, -32002, format!("Resource not found: {uri}"))),
+            }
+        }
         "tools/call" => {
             let name = params
                 .get("name")
@@ -3138,6 +3153,12 @@ async fn mcp_call(
         "milos_update_task" => mcp_update_task(state, auth, args).await,
         "milos_complete_task" => mcp_complete_task(state, auth, args).await,
         "milos_delete_task" => mcp_delete_task(state, auth, args).await,
+        "milos_get_daily_report" => mcp_get_daily_report(state, auth, args).await,
+        "milos_get_task" => mcp_get_task(state, auth, args).await,
+        "milos_search" => mcp_search(state, auth, args).await,
+        "milos_stats" => mcp_stats(state, auth, args).await,
+        "milos_reschedule_overdue" => mcp_reschedule_overdue(state, auth, args).await,
+        "milos_bulk_complete" => mcp_bulk_complete(state, auth, args).await,
         other => Err(format!("Unknown tool: {other}")),
     }
 }
@@ -3591,7 +3612,361 @@ async fn mcp_delete_task(
     Ok(json!({ "deleted": id }).to_string())
 }
 
+// ─── MCP v2 helpers and tools ─────────────────────────────────────────────────
+
+/// Strict "YYYY-MM-DD" check: exact shape and a real calendar date.
+fn mcp_valid_day(s: &str) -> bool {
+    if s.len() != 10 || OffsetDateTime::parse(&format!("{s}T00:00:00Z"), &Rfc3339).is_err() {
+        return false;
+    }
+    s.chars()
+        .enumerate()
+        .all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
+}
+
+/// Shifts a "YYYY-MM-DD" day by `delta` days.
+fn mcp_shift_day(day: &str, delta: i64) -> Option<String> {
+    if !mcp_valid_day(day) {
+        return None;
+    }
+    let base = OffsetDateTime::parse(&format!("{day}T00:00:00Z"), &Rfc3339).ok()?;
+    let shifted = base.checked_add(Duration::days(delta))?;
+    Some(mcp_day_key(&shifted.format(&Rfc3339).ok()?))
+}
+
+/// Moves an RFC3339 timestamp to another day, keeping its time of day and suffix.
+fn mcp_move_to_day(ts: &str, day: &str) -> Option<String> {
+    if !mcp_valid_day(day) || !mcp_valid_day(ts.get(..10)?) {
+        return None;
+    }
+    Some(format!("{day}{}", ts.get(10..)?))
+}
+
+/// Optional array of integer task ids (numbers or numeric strings).
+fn mcp_ids_arg(args: &Value, key: &str) -> Result<Option<Vec<i64>>, String> {
+    let Some(raw) = args.get(key) else {
+        return Ok(None);
+    };
+    let arr = raw
+        .as_array()
+        .ok_or_else(|| format!("{key} must be an array of task ids"))?;
+    let mut out = Vec::with_capacity(arr.len());
+    for v in arr {
+        let id = match v {
+            Value::Number(n) => n.as_i64(),
+            Value::String(s) => s.trim().parse::<i64>().ok(),
+            _ => None,
+        }
+        .ok_or_else(|| format!("{key} must contain only integer task ids"))?;
+        out.push(id);
+    }
+    Ok(Some(out))
+}
+
+fn mcp_is_archived(task: &Value) -> bool {
+    task.get("done").and_then(|v| v.as_bool()).unwrap_or(false)
+        || task.get("failed").and_then(|v| v.as_bool()).unwrap_or(false)
+}
+
+/// Case-insensitive substring match on title, steps and skill step titles.
+/// `needle` must already be lowercase.
+fn mcp_matches_query(task: &Value, needle: &str) -> bool {
+    let hit = |s: Option<&str>| s.is_some_and(|s| s.to_lowercase().contains(needle));
+    if hit(task.get("title").and_then(|v| v.as_str())) {
+        return true;
+    }
+    let in_list = |key: &str| {
+        task.get(key)
+            .and_then(|v| v.as_array())
+            .is_some_and(|arr| {
+                arr.iter().any(|s| {
+                    hit(s.as_str()) || hit(s.get("title").and_then(|v| v.as_str()))
+                })
+            })
+    };
+    in_list("steps") || in_list("skillSteps")
+}
+
+/// Totals for tasks scheduled between `from` and `to` (inclusive, "YYYY-MM-DD").
+fn mcp_stats_for(tasks: &[Value], from: &str, to: &str) -> Value {
+    let (mut total, mut done, mut failed) = (0i64, 0i64, 0i64);
+    // [regular, learning] = (total, done)
+    let mut cat = [(0i64, 0i64); 2];
+    for t in tasks {
+        let Some(day) = t.get("remindAt").and_then(|v| v.as_str()).map(mcp_day_key) else {
+            continue;
+        };
+        if day.as_str() < from || day.as_str() > to {
+            continue;
+        }
+        let is_done = t.get("done").and_then(|v| v.as_bool()).unwrap_or(false);
+        let is_failed = t.get("failed").and_then(|v| v.as_bool()).unwrap_or(false);
+        let idx = if t.get("category").and_then(|v| v.as_str()) == Some("learning") {
+            1
+        } else {
+            0
+        };
+        total += 1;
+        cat[idx].0 += 1;
+        if is_done {
+            done += 1;
+            cat[idx].1 += 1;
+        } else if is_failed {
+            failed += 1;
+        }
+    }
+    let percent = if total == 0 { 0 } else { (done * 100 + total / 2) / total };
+    json!({
+        "from": from,
+        "to": to,
+        "total": total,
+        "done": done,
+        "failed": failed,
+        "pending": total - done - failed,
+        "completion_percent": percent,
+        "by_category": {
+            "regular": { "total": cat[0].0, "done": cat[0].1 },
+            "learning": { "total": cat[1].0, "done": cat[1].1 }
+        }
+    })
+}
+
+async fn mcp_get_daily_report(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let today = mcp_today_key();
+    let day = match mcp_arg_str(args, "date") {
+        Some(d) if mcp_valid_day(d) => d.to_string(),
+        Some(d) => return Err(format!("date must be YYYY-MM-DD, got '{d}'")),
+        None => today.clone(),
+    };
+    let backup = mcp_load(state, &auth.user_id).await?;
+    // Minutes-of-day cutoff for "missed" tasks: past days have fully elapsed,
+    // future days have not started yet.
+    let now_minutes = if day < today {
+        24 * 60
+    } else if day > today {
+        -1
+    } else {
+        use time::Timelike;
+        let now = OffsetDateTime::now_utc();
+        now.hour() as i32 * 60 + now.minute() as i32
+    };
+    let live = build_daily_report(&backup, &day, now_minutes);
+    let db = require_db(state).map_err(|e| e.1)?;
+    let stored = db
+        .collection::<Document>("daily_reports")
+        .find_one(doc! { "user_id": &auth.user_id, "report_date": &day })
+        .await
+        .map_err(|e| format!("Database error: {e}"))?
+        .and_then(|d| d.get_str("content").ok().map(str::to_string));
+    Ok(json!({ "date": day, "stored_report": stored, "live_report": live }).to_string())
+}
+
+async fn mcp_get_task(state: &AppState, auth: &AuthUser, args: &Value) -> Result<String, String> {
+    let id = mcp_arg_i64(args, "id").ok_or_else(|| "id is required".to_string())?;
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let task = backup
+        .tasks
+        .iter()
+        .find(|t| task_numeric_id(t) == Some(id))
+        .ok_or_else(|| mcp_task_missing(&backup, id))?;
+    if mcp_task_hidden(&backup, task) {
+        return Err(format!("task {id} was deleted"));
+    }
+    Ok(json!({ "task": task }).to_string())
+}
+
+async fn mcp_search(state: &AppState, auth: &AuthUser, args: &Value) -> Result<String, String> {
+    let query = mcp_arg_str(args, "query")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "query is required".to_string())?
+        .to_lowercase();
+    let include_archive = mcp_arg_bool(args, "include_archive").unwrap_or(true);
+    let backup = mcp_load(state, &auth.user_id).await?;
+    let mut list: Vec<Value> = mcp_visible(&backup)
+        .into_iter()
+        .filter(|t| include_archive || !mcp_is_archived(t))
+        .filter(|t| mcp_matches_query(t, &query))
+        .collect();
+    mcp_sort_by_remind(&mut list, false);
+    list.truncate(mcp_limit(args, 50));
+    Ok(json!({ "query": query, "count": list.len(), "tasks": list }).to_string())
+}
+
+async fn mcp_stats(state: &AppState, auth: &AuthUser, args: &Value) -> Result<String, String> {
+    let to = match mcp_arg_str(args, "to") {
+        Some(d) if mcp_valid_day(d) => d.to_string(),
+        Some(d) => return Err(format!("to must be YYYY-MM-DD, got '{d}'")),
+        None => mcp_today_key(),
+    };
+    let from = match mcp_arg_str(args, "from") {
+        Some(d) if mcp_valid_day(d) => d.to_string(),
+        Some(d) => return Err(format!("from must be YYYY-MM-DD, got '{d}'")),
+        None => mcp_shift_day(&to, -6).ok_or_else(|| "invalid range".to_string())?,
+    };
+    if from > to {
+        return Err("from must be on or before to".into());
+    }
+    if mcp_shift_day(&from, 366).is_some_and(|limit| to > limit) {
+        return Err("range is limited to 366 days".into());
+    }
+    let backup = mcp_load(state, &auth.user_id).await?;
+    Ok(mcp_stats_for(&mcp_visible(&backup), &from, &to).to_string())
+}
+
+async fn mcp_reschedule_overdue(
+    state: &AppState,
+    auth: &AuthUser,
+    args: &Value,
+) -> Result<String, String> {
+    let today = mcp_today_key();
+    let to = match mcp_arg_str(args, "to_date") {
+        Some(d) if mcp_valid_day(d) => d.to_string(),
+        Some(d) => return Err(format!("to_date must be YYYY-MM-DD, got '{d}'")),
+        None => return Err("to_date is required (YYYY-MM-DD)".into()),
+    };
+    if to < today {
+        return Err("to_date must be today or later".into());
+    }
+    let wanted = mcp_ids_arg(args, "ids")?;
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+    let now = mcp_now();
+
+    // Pending tasks only. Without ids: every task scheduled before today.
+    // With ids: exactly those pending tasks, whatever their date.
+    let targets: Vec<usize> = (0..backup.tasks.len())
+        .filter(|&i| {
+            let t = &backup.tasks[i];
+            if mcp_task_hidden(&backup, t) || mcp_is_archived(t) {
+                return false;
+            }
+            let Some(id) = task_numeric_id(t) else {
+                return false;
+            };
+            match &wanted {
+                Some(ids) => ids.contains(&id),
+                None => t
+                    .get("remindAt")
+                    .and_then(|v| v.as_str())
+                    .map(mcp_day_key)
+                    .is_some_and(|d| d < today),
+            }
+        })
+        .collect();
+
+    let mut moved: Vec<i64> = Vec::new();
+    for i in targets {
+        let Some(id) = task_numeric_id(&backup.tasks[i]) else {
+            continue;
+        };
+        let Some(task) = backup.tasks[i].as_object_mut() else {
+            continue;
+        };
+        let Some(old_at) = task.get("remindAt").and_then(|v| v.as_str()).map(str::to_string) else {
+            continue;
+        };
+        let Some(new_at) = mcp_move_to_day(&old_at, &to) else {
+            continue;
+        };
+        let new_until = task
+            .get("remindUntil")
+            .and_then(|v| v.as_str())
+            .and_then(|u| mcp_move_to_day(u, &to));
+        task.insert("remindAt".into(), json!(new_at));
+        if let Some(until) = new_until {
+            task.insert("remindUntil".into(), json!(until));
+        }
+        task.insert("updatedAt".into(), json!(now));
+        moved.push(id);
+    }
+
+    if !moved.is_empty() {
+        mcp_save(state, &backup).await?;
+    }
+    let not_moved: Vec<i64> = wanted
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|id| !moved.contains(id))
+        .collect();
+    Ok(json!({
+        "to_date": to,
+        "count": moved.len(),
+        "moved": moved,
+        "not_moved_ids": not_moved
+    })
+    .to_string())
+}
+
+async fn mcp_bulk_complete(state: &AppState, auth: &AuthUser, args: &Value) -> Result<String, String> {
+    let ids = mcp_ids_arg(args, "ids")?.ok_or_else(|| "ids is required (array of task ids)".to_string())?;
+    if ids.is_empty() {
+        return Err("ids must not be empty".into());
+    }
+    if ids.len() > 100 {
+        return Err("ids is limited to 100 per call".into());
+    }
+    let done = mcp_arg_bool(args, "done").unwrap_or(true);
+    let mut backup = mcp_load(state, &auth.user_id).await?;
+    let now = mcp_now();
+    let mut updated: Vec<i64> = Vec::new();
+    let mut errors: Vec<Value> = Vec::new();
+
+    for id in ids {
+        let Some(idx) = backup
+            .tasks
+            .iter()
+            .position(|t| task_numeric_id(t) == Some(id))
+        else {
+            errors.push(json!({ "id": id, "error": "not found" }));
+            continue;
+        };
+        if mcp_task_hidden(&backup, &backup.tasks[idx]) {
+            errors.push(json!({ "id": id, "error": "deleted" }));
+            continue;
+        }
+        let Some(task) = backup.tasks[idx].as_object_mut() else {
+            errors.push(json!({ "id": id, "error": "stored task is malformed" }));
+            continue;
+        };
+        // Same toggle rules as milos_complete_task.
+        task.insert("done".into(), json!(done));
+        if done {
+            task.insert("failed".into(), json!(false));
+            task.insert("inProgress".into(), json!(false));
+        }
+        task.insert("updatedAt".into(), json!(now));
+        updated.push(id);
+    }
+
+    if !updated.is_empty() {
+        mcp_save(state, &backup).await?;
+    }
+    Ok(json!({ "done": done, "count": updated.len(), "updated": updated, "errors": errors }).to_string())
+}
+
 // ─── MCP tool catalog ─────────────────────────────────────────────────────────
+
+/// Full tool guide, embedded at build time so the server needs no extra files.
+const MCP_GUIDE: &str = include_str!("mcp_guide.md");
+const MCP_GUIDE_URI: &str = "milos://guide";
+const MCP_GUIDE_MIME: &str = "text/markdown";
+
+fn mcp_resources() -> Vec<Value> {
+    vec![json!({
+        "uri": MCP_GUIDE_URI,
+        "name": "MILOS MCP guide",
+        "description": "What each MILOS tool does, its arguments, and how to use it.",
+        "mimeType": MCP_GUIDE_MIME
+    })]
+}
+
+fn mcp_resource_text(uri: &str) -> Option<&'static str> {
+    (uri == MCP_GUIDE_URI).then_some(MCP_GUIDE)
+}
 
 fn mcp_tool_names() -> Vec<&'static str> {
     vec![
@@ -3604,6 +3979,12 @@ fn mcp_tool_names() -> Vec<&'static str> {
         "milos_update_task",
         "milos_complete_task",
         "milos_delete_task",
+        "milos_get_daily_report",
+        "milos_get_task",
+        "milos_search",
+        "milos_stats",
+        "milos_reschedule_overdue",
+        "milos_bulk_complete",
     ]
 }
 
@@ -3733,6 +4114,73 @@ fn mcp_tools() -> Vec<Value> {
                 "type": "object",
                 "required": ["id"],
                 "properties": { "id": { "type": "integer" } }
+            }
+        }),
+        json!({
+            "name": "milos_get_daily_report",
+            "description": "Get the MILOS daily report for one day (default: today, UTC): completed, failed and missed tasks, habits, prayers and streak. Returns the stored report text when one exists, plus a live summary.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "date": { "type": "string", "description": "YYYY-MM-DD (UTC). Defaults to today." }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_get_task",
+            "description": "Get the full details of one MILOS task or skill by id, including steps, skill steps, flags and schedule.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["id"],
+                "properties": { "id": { "type": "integer" } }
+            }
+        }),
+        json!({
+            "name": "milos_search",
+            "description": "Search MILOS tasks and skills by text in the title, steps or skill steps (case-insensitive). Set include_archive=false to skip completed and failed tasks.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                    "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+                    "include_archive": { "type": "boolean", "default": true },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_stats",
+            "description": "Summarize MILOS tasks scheduled in a date range (inclusive, UTC): totals, done, failed, pending, completion percent and split by regular tasks vs skills. Defaults to the last 7 days ending today.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string", "description": "YYYY-MM-DD (UTC)" },
+                    "to": { "type": "string", "description": "YYYY-MM-DD (UTC)" }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_reschedule_overdue",
+            "description": "Move pending overdue MILOS tasks to a new day, keeping their time of day (catch-up flow). Without ids it moves every pending task scheduled before today; with ids it moves exactly those pending tasks. Completed and failed tasks are never moved.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["to_date"],
+                "properties": {
+                    "to_date": { "type": "string", "description": "YYYY-MM-DD (UTC), today or later" },
+                    "ids": { "type": "array", "items": { "type": "integer" } }
+                }
+            }
+        }),
+        json!({
+            "name": "milos_bulk_complete",
+            "description": "Mark several MILOS tasks or skills done (or undo with done=false) in one call. Returns per-id errors for unknown or deleted ids. Limited to 100 ids per call.",
+            "inputSchema": {
+                "type": "object",
+                "required": ["ids"],
+                "properties": {
+                    "ids": { "type": "array", "items": { "type": "integer" }, "minItems": 1, "maxItems": 100 },
+                    "done": { "type": "boolean", "default": true }
+                }
             }
         }),
     ]
@@ -3884,6 +4332,15 @@ mod mcp_tests {
     }
 
     #[test]
+    fn guide_documents_every_tool() {
+        for name in mcp_tool_names() {
+            assert!(MCP_GUIDE.contains(name), "guide does not mention {name}");
+        }
+        assert!(mcp_resource_text(MCP_GUIDE_URI).is_some());
+        assert!(mcp_resource_text("milos://nope").is_none());
+    }
+
+    #[test]
     fn rpc_envelopes_are_jsonrpc2() {
         let ok = rpc_ok(json!(1), json!({"pong": true}));
         assert_eq!(ok["jsonrpc"], "2.0");
@@ -3906,6 +4363,46 @@ mod mcp_tests {
         assert_eq!(counts["pending"], 1);
         assert_eq!(counts["done"], 1);
         assert_eq!(counts["failed"], 1);
+    }
+
+    #[test]
+    fn day_validation_and_shifting() {
+        assert!(mcp_valid_day("2026-12-28"));
+        assert!(!mcp_valid_day("2026-02-30"));
+        assert!(!mcp_valid_day("28/12/2026"));
+        assert!(!mcp_valid_day("2026-12-28T10:00:00Z"));
+        assert_eq!(mcp_shift_day("2026-12-31", 1).as_deref(), Some("2027-01-01"));
+        assert_eq!(mcp_shift_day("2026-03-01", -1).as_deref(), Some("2026-02-28"));
+        assert_eq!(
+            mcp_move_to_day("2026-12-20T18:30:00.000Z", "2026-12-29").as_deref(),
+            Some("2026-12-29T18:30:00.000Z")
+        );
+        assert!(mcp_move_to_day("bad", "2026-12-29").is_none());
+    }
+
+    #[test]
+    fn search_matches_title_and_steps_case_insensitively() {
+        let mut t = task_json(1, "2026-12-22T09:00:00.000Z", None);
+        t["title"] = json!("Call the Dentist");
+        t["steps"] = json!(["book slot"]);
+        assert!(mcp_matches_query(&t, "dentist"));
+        assert!(mcp_matches_query(&t, "book"));
+        assert!(!mcp_matches_query(&t, "gym"));
+    }
+
+    #[test]
+    fn stats_count_range_and_categories() {
+        let mut done = task_json(1, "2026-12-22T09:00:00.000Z", None);
+        done["done"] = json!(true);
+        let mut skill = task_json(2, "2026-12-23T09:00:00.000Z", None);
+        skill["category"] = json!("learning");
+        skill["done"] = json!(true);
+        let outside = task_json(3, "2026-12-30T09:00:00.000Z", None);
+        let s = mcp_stats_for(&[done, skill, outside], "2026-12-20", "2026-12-28");
+        assert_eq!(s["total"], 2);
+        assert_eq!(s["done"], 2);
+        assert_eq!(s["completion_percent"], 100);
+        assert_eq!(s["by_category"]["learning"]["done"], 1);
     }
 
     #[test]
