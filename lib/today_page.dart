@@ -935,10 +935,7 @@ Review the day honestly and suggest one small step for tomorrow.''';
             )
           : null,
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: kPaper,
-          border: Border(top: BorderSide(color: kTeal, width: 6)),
-        ),
+        decoration: const BoxDecoration(color: kPaper),
         child: NavigationBar(
           backgroundColor: Colors.transparent,
           selectedIndex: _currentTab,
@@ -1030,125 +1027,107 @@ Review the day honestly and suggest one small step for tomorrow.''';
         _prayerCounts.values.every((v) => v == 0);
     // Pre-header widgets that scroll together with the task list.
     final headerWidgets = <Widget>[
-      Stack(
-        children: [
-          Positioned(
-            top: -56,
-            right: -46,
-            child: Container(
-              width: 156,
-              height: 156,
-              decoration: const BoxDecoration(
-                color: kTeal,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            top: 76,
-            right: 42,
-            child: Transform.rotate(
-              angle: 1.9,
-              child: const Icon(
-                Icons.change_history_rounded,
-                size: 54,
-                color: kAmber,
-              ),
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
-            decoration: const BoxDecoration(
-              color: kPaper,
-              border: Border(bottom: BorderSide(color: kBorder)),
-            ),
-            child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: kPaper,
+          border: Border(bottom: BorderSide(color: kBorder)),
+        ),
+        child: Stack(
+          clipBehavior: Clip.hardEdge,
           children: [
-            Row(
-              children: [
-                Text(
-                  shortDateLabel(DateTime.now(), _arabic).toUpperCase(),
-                  style: AppText.overline.copyWith(color: kInk),
-                ),
-                const Spacer(),
-                _HeaderIcon(
-                  tooltip: _text('Settings', 'الإعدادات'),
-                  icon: Icons.settings_outlined,
-                  onTap: _openSettings,
-                ),
-                const SizedBox(width: 6),
-                _MilosButton(onTap: _openMilos),
-              ],
+            const Positioned.fill(
+              child: CustomPaint(painter: _TodayHeaderShapes()),
             ),
-            const SizedBox(height: 16),
-            Text(
-              _text('Today', 'اليوم'),
-              style: AppText.display.copyWith(fontSize: 54),
-            ),
-            const SizedBox(height: 10),
-            Text.rich(
-              TextSpan(
-                text: _text(
-                  'A small step forward is still a ',
-                  'ما زالت الخطوة الصغيرة ',
-                ),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: kInk,
-                  height: 1.4,
-                ),
-                children: [
-                  TextSpan(
-                    text: _text('good day.', 'يومًا جيدًا.'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: kTealInk,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 26),
-            if (firstRun)
-              _firstRunChecklist()
-            else
-              Row(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(25, 18, 25, 22),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _HeaderRing(progress: progress, arabic: _arabic),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Row(
+                    children: [
+                      Text(
+                        shortDateLabel(DateTime.now(), _arabic).toUpperCase(),
+                        style: AppText.overline.copyWith(color: kInk),
+                      ),
+                      const Spacer(),
+                      _HeaderIcon(
+                        tooltip: _text('Settings', 'الإعدادات'),
+                        icon: Icons.settings_outlined,
+                        onTap: _openSettings,
+                      ),
+                      const SizedBox(width: 6),
+                      _MilosButton(onTap: _openMilos),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _text('Today', 'اليوم'),
+                    style: AppText.display.copyWith(fontSize: 54),
+                  ),
+                  const SizedBox(height: 10),
+                  Text.rich(
+                    TextSpan(
+                      text: _text(
+                        'A small step forward is still a ',
+                        'ما زالت الخطوة الصغيرة ',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: kInk,
+                        height: 1.4,
+                      ),
                       children: [
-                        _mastheadStat(
-                          '$_todayTotal',
-                          _text('TOTAL TASKS', 'المهام الكلية'),
-                          kInk,
-                        ),
-                        _mastheadStat(
-                          '$_completed',
-                          _text('COMPLETED', 'منجزة'),
-                          kTeal,
-                        ),
-                        _mastheadStat(
-                          '$pendingToday',
-                          _text('IN PROGRESS', 'قيد التنفيذ'),
-                          kAmber,
+                        TextSpan(
+                          text: _text('good day.', 'يومًا جيدًا.'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: kTealInk,
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 26),
+                  if (firstRun)
+                    _firstRunChecklist()
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _HeaderRing(progress: progress, arabic: _arabic),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _mastheadStat(
+                                '$_todayTotal',
+                                _text('TOTAL TASKS', 'المهام الكلية'),
+                                kInk,
+                              ),
+                              _mastheadStat(
+                                '$_completed',
+                                _text('COMPLETED', 'منجزة'),
+                                kTeal,
+                              ),
+                              _mastheadStat(
+                                '$pendingToday',
+                                _text('IN PROGRESS', 'قيد التنفيذ'),
+                                kAmber,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
+            ),
           ],
         ),
-      ),
-        ],
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(22, 3, 22, 0),
@@ -1203,27 +1182,27 @@ Review the day honestly and suggest one small step for tomorrow.''';
                     ),
                   ),
                 if (!firstRun)
-                _NextUpCard(
-                  task: focusTask,
-                  habit: _nextHabit,
-                  prayerCounts: _prayerCounts,
-                  arabic: _arabic,
-                  hasHabits: _habits.isNotEmpty,
-                  onTask: focusTask == null
-                      ? null
-                      : () => _showTaskDetails(focusTask),
-                  onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
-                  onHabit: _nextHabit == null ? null : _completeNextHabit,
-                ),
+                  _NextUpCard(
+                    task: focusTask,
+                    habit: _nextHabit,
+                    prayerCounts: _prayerCounts,
+                    arabic: _arabic,
+                    hasHabits: _habits.isNotEmpty,
+                    onTask: focusTask == null
+                        ? null
+                        : () => _showTaskDetails(focusTask),
+                    onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
+                    onHabit: _nextHabit == null ? null : _completeNextHabit,
+                  ),
                 if (!firstRun) ...[
-                const SizedBox(height: 12),
-                _ProgressPanel(
-                  completed: _completed,
-                  total: _todayTotal,
-                  arabic: _arabic,
-                  streakCount: _streakCount,
-                  weekDots: _weekDots,
-                ),
+                  const SizedBox(height: 12),
+                  _ProgressPanel(
+                    completed: _completed,
+                    total: _todayTotal,
+                    arabic: _arabic,
+                    streakCount: _streakCount,
+                    weekDots: _weekDots,
+                  ),
                 ],
                 const SizedBox(height: 25),
                 SectionHeader(
@@ -1784,6 +1763,44 @@ class _HeaderRing extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _TodayHeaderShapes extends CustomPainter {
+  const _TodayHeaderShapes();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final circleDiameter = w * 0.46;
+    canvas.drawOval(
+      Rect.fromLTWH(w * 0.69, -w * 0.08, circleDiameter, circleDiameter),
+      Paint()..color = kTeal,
+    );
+
+    final rightTriangle = Path()
+      ..moveTo(w * 0.67, w * 0.13)
+      ..lineTo(w * 0.86, w * 0.235)
+      ..lineTo(w * 0.67, w * 0.34)
+      ..close();
+    canvas.drawPath(rightTriangle, Paint()..color = kAmber);
+
+    canvas.drawRect(
+      Rect.fromLTWH(w * 0.855, w * 0.37, w * 0.145, h - w * 0.37),
+      Paint()..color = kInk,
+    );
+
+    final leftTriangle = Path()
+      ..moveTo(w * 0.70, w * 0.485)
+      ..lineTo(w * 0.855, w * 0.37)
+      ..lineTo(w * 0.855, w * 0.60)
+      ..close();
+    canvas.drawPath(leftTriangle, Paint()..color = kAmber);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Round, quiet icon button used in the Today header.
