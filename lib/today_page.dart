@@ -934,41 +934,71 @@ Review the day honestly and suggest one small step for tomorrow.''';
               child: const Icon(Icons.add_rounded),
             )
           : null,
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(color: kPaper),
-        child: NavigationBar(
-          backgroundColor: Colors.transparent,
-          selectedIndex: _currentTab,
-          onDestinationSelected: (index) {
-            setState(() => _currentTab = index);
-            if (index == 0) _loadTasks();
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(
-                Icons.check_circle_outline_rounded,
-                color: _muted,
-              ),
-              selectedIcon: const Icon(
-                Icons.check_circle_rounded,
-                color: kTeal,
-              ),
-              label: _text('Tasks', 'المهام'),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: kWhite,
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              border: Border.all(color: kBorder),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.self_improvement_rounded, color: _muted),
-              selectedIcon: const Icon(
-                Icons.self_improvement_rounded,
-                color: kTeal,
+            clipBehavior: Clip.antiAlias,
+            child: NavigationBar(
+              backgroundColor: kWhite,
+              indicatorColor: kTealSoft,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              height: 68,
+              selectedIndex: _currentTab,
+              onDestinationSelected: (index) {
+                setState(() => _currentTab = index);
+                if (index == 0) _loadTasks();
+              },
+              labelTextStyle: WidgetStateProperty.resolveWith(
+                (states) => TextStyle(
+                  fontSize: 11,
+                  fontWeight: states.contains(WidgetState.selected)
+                      ? FontWeight.w800
+                      : FontWeight.w500,
+                  color: states.contains(WidgetState.selected) ? kInk : _muted,
+                ),
               ),
-              label: _text('Habits', 'العادات'),
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(
+                    Icons.check_circle_outline_rounded,
+                    color: _muted,
+                  ),
+                  selectedIcon: const Icon(
+                    Icons.check_circle_rounded,
+                    color: kTealInk,
+                  ),
+                  label: _text('Tasks', 'المهام'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(
+                    Icons.self_improvement_rounded,
+                    color: _muted,
+                  ),
+                  selectedIcon: const Icon(
+                    Icons.self_improvement_rounded,
+                    color: kTealInk,
+                  ),
+                  label: _text('Habits', 'العادات'),
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.insights_rounded, color: _muted),
+                  selectedIcon: const Icon(
+                    Icons.insights_rounded,
+                    color: kTealInk,
+                  ),
+                  label: _text('Dashboard', 'التقدم'),
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.insights_rounded, color: _muted),
-              selectedIcon: const Icon(Icons.insights_rounded, color: kTeal),
-              label: _text('Dashboard', 'التقدم'),
-            ),
-          ],
+          ),
         ),
       ),
       body: _currentTab == 1
@@ -1194,45 +1224,11 @@ Review the day honestly and suggest one small step for tomorrow.''';
                     onPrayer: _prayersDone == 5 ? null : _completeNextPrayer,
                     onHabit: _nextHabit == null ? null : _completeNextHabit,
                   ),
-                if (!firstRun) ...[
-                  const SizedBox(height: 12),
-                  _ProgressPanel(
-                    completed: _completed,
-                    total: _todayTotal,
-                    arabic: _arabic,
-                    streakCount: _streakCount,
-                    weekDots: _weekDots,
-                  ),
-                ],
-                const SizedBox(height: 25),
-                SectionHeader(
-                  title: _text('Your tasks', 'مهامك'),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (pendingToday > 0)
-                        AppPill(
-                          child: Text(
-                            _text(
-                              '$pendingToday left',
-                              '$pendingToday متبقية',
-                            ),
-                          ),
-                        ),
-                      if (pendingToday > 0) const SizedBox(width: 10),
-                      GestureDetector(
-                        onTap: _openArchive,
-                        child: Text(
-                          _text('Archive', 'الأرشيف'),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: _muted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 22),
+                _HomeTasksHeader(
+                  pendingToday: pendingToday,
+                  arabic: _arabic,
+                  onArchive: _openArchive,
                 ),
                 const SizedBox(height: 13),
               ],
@@ -1242,19 +1238,45 @@ Review the day honestly and suggest one small step for tomorrow.''';
       ),
     ];
     final footerWidgets = <Widget>[
-      if (_tasks.isNotEmpty) ...[
-      const SizedBox(height: 5),
-      _EveningClose(
-        arabic: _arabic,
-        finished: _completed,
-        failed: _tasks
-            .where((task) => _isToday(task.remindAt) && task.failed)
-            .length,
-        tomorrowTitle: tomorrowTask?.title,
-        onCoach: () => _openEveningCoach(tomorrowTask),
-      ),
+      if (!firstRun) ...[
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: _ProgressPanel(
+                completed: _completed,
+                total: _todayTotal,
+                arabic: _arabic,
+                streakCount: _streakCount,
+                weekDots: _weekDots,
+              ),
+            ),
+          ),
+        ),
       ],
-      const SizedBox(height: 5),
+      if (_tasks.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 0),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: _EveningClose(
+                arabic: _arabic,
+                finished: _completed,
+                failed: _tasks
+                    .where((task) => _isToday(task.remindAt) && task.failed)
+                    .length,
+                tomorrowTitle: tomorrowTask?.title,
+                onCoach: () => _openEveningCoach(tomorrowTask),
+              ),
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 18),
       _GentleNote(arabic: _arabic),
       const SizedBox(height: 110),
     ];
@@ -1305,6 +1327,66 @@ class _ListRow {
   final bool isHeader;
   final Widget? header;
   final TaskTile? tile;
+}
+
+class _HomeTasksHeader extends StatelessWidget {
+  const _HomeTasksHeader({
+    required this.pendingToday,
+    required this.arabic,
+    required this.onArchive,
+  });
+
+  final int pendingToday;
+  final bool arabic;
+  final VoidCallback onArchive;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.center,
+    children: [
+      Container(
+        width: 4,
+        height: 26,
+        decoration: const BoxDecoration(
+          color: kTeal,
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+        ),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Text(
+          _localized(arabic, 'YOUR TASKS', 'مهامك').toUpperCase(),
+          style: AppText.overline.copyWith(color: _ink, fontSize: 12),
+        ),
+      ),
+      if (pendingToday > 0) ...[
+        AppPill(
+          child: Text(
+            _localized(
+              arabic,
+              '$pendingToday left',
+              '$pendingToday متبقية',
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+      ],
+      TextButton(
+        onPressed: onArchive,
+        style: TextButton.styleFrom(
+          foregroundColor: _muted,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinks,
+          textStyle: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        child: Text(_localized(arabic, 'Archive', 'الأرشيف')),
+      ),
+    ],
+  );
 }
 
 class _NextUpCard extends StatelessWidget {
@@ -1475,156 +1557,210 @@ class _ProgressPanel extends StatelessWidget {
   final List<bool> weekDots;
 
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: const EdgeInsets.all(17),
-    child: Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    total == 0
-                        ? _localized(
-                            arabic,
-                            'Nothing added yet',
-                            'لا يوجد شيء مضاف بعد',
-                          )
-                        : _localized(
-                            arabic,
-                            '$completed of $total done today',
-                            'تم إنجاز $completed من أصل $total اليوم',
-                          ),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    total == 0
-                        ? _localized(
-                            arabic,
-                            'Add something to start your progress.',
-                            'أضف شيئاً لبدء التقدم.',
-                          )
-                        : _localized(
-                            arabic,
-                            'Only tasks count here. Habits and prayers have separate progress.',
-                            'تُحتسب المهام فقط هنا. للعادات والصلوات تقدم منفصل.',
-                          ),
-                    style: const TextStyle(fontSize: 11, color: _muted),
-                  ),
-                ],
-              ),
-            ),
-            // Streak flame badge
-            if (streakCount > 0)
+  Widget build(BuildContext context) {
+    final weekProgress = weekDots.isEmpty
+        ? 0.0
+        : weekDots.where((done) => done).length / 7;
+    final todayIndex = DateTime.now().weekday - 1;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: kWhite,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: kBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4EC),
-                  borderRadius: BorderRadius.circular(12),
+                  color: kTealSoft,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: const Icon(
+                  Icons.insights_rounded,
+                  color: kTealInk,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 16,
-                      color: kOrange,
-                    ),
-                    const SizedBox(width: 3),
                     Text(
-                      '$streakCount',
+                      total == 0
+                          ? _localized(
+                              arabic,
+                              'Nothing added yet',
+                              'لا يوجد شيء مضاف بعد',
+                            )
+                          : _localized(
+                              arabic,
+                              '$completed of $total done today',
+                              'تم إنجاز $completed من أصل $total اليوم',
+                            ),
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: kOrange,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      total == 0
+                          ? _localized(
+                              arabic,
+                              'Add something to start your progress.',
+                              'أضف شيئاً لبدء التقدم.',
+                            )
+                          : _localized(
+                              arabic,
+                              'Only tasks count here. Habits and prayers have separate progress.',
+                              'تُحتسب المهام فقط هنا. للعادات والصلوات تقدم منفصل.',
+                            ),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        height: 1.35,
+                        color: _muted,
                       ),
                     ),
                   ],
                 ),
-              )
-            else
-              Container(
-                width: 35,
-                height: 35,
-                decoration: BoxDecoration(
-                  color: kTealSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.spa_outlined,
-                  size: 18,
-                  color: kSky,
-                ),
               ),
-          ],
-        ),
-        // 7-day consistency dots (Mon–Sun)
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(7, (i) {
-            const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-            const dayLabelsAr = ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'أ'];
-            final filled = i < weekDots.length && weekDots[i];
-            return Column(
-              children: [
+              if (streakCount > 0) ...[
+                const SizedBox(width: 8),
                 Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled
-                        ? _teal
-                        : i > DateTime.now().weekday - 1
-                        ? kBorder
-                        : i == DateTime.now().weekday - 1
-                        ? kPaper
-                        : kMuted.withValues(alpha: 0.25),
-                    border: !filled && i == DateTime.now().weekday - 1
-                        ? Border.all(color: kInk, width: 2)
-                        : null,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
                   ),
-                  child: filled
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 14,
-                          color: Colors.white,
-                        )
-                      : null,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  arabic ? dayLabelsAr[i] : dayLabels[i],
-                  style: const TextStyle(
-                    fontSize: 9,
-                    color: _muted,
-                    fontWeight: FontWeight.w700,
+                  decoration: BoxDecoration(
+                    color: kAmberSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department_rounded,
+                        size: 16,
+                        color: kOrange,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$streakCount',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: kOrange,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            );
-          }),
-        ),
-        const SizedBox(height: 14),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: weekDots.where((d) => d).length / 7,
-            minHeight: 8,
-            backgroundColor: kInk.withValues(alpha: 0.15),
-            valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
+            ],
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(7, (i) {
+              const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+              const dayLabelsAr = ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'أ'];
+              final filled = i < weekDots.length && weekDots[i];
+              final isToday = i == todayIndex;
+              return Column(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled
+                          ? kTeal
+                          : isToday
+                          ? kTealSoft
+                          : kPaper,
+                      border: Border.all(
+                        color: filled
+                            ? kTeal
+                            : isToday
+                            ? kTealInk
+                            : kBorder,
+                        width: isToday && !filled ? 1.5 : 1,
+                      ),
+                    ),
+                    child: filled
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: kInk,
+                          )
+                        : isToday
+                        ? Center(
+                            child: Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: kTealInk,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    arabic ? dayLabelsAr[i] : dayLabels[i],
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: filled ? kTealInk : _muted,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              );
+            }),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Text(
+                _localized(arabic, 'THIS WEEK', 'هذا الأسبوع'),
+                style: AppText.label.copyWith(color: _muted),
+              ),
+              const Spacer(),
+              Text(
+                '${(weekProgress * 100).round()}%',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: kTealInk,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: weekProgress,
+              minHeight: 8,
+              backgroundColor: kInk.withValues(alpha: 0.10),
+              valueColor: const AlwaysStoppedAnimation<Color>(kTeal),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EveningClose extends StatelessWidget {
@@ -1645,35 +1781,127 @@ class _EveningClose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String t(String en, String ar) => _localized(arabic, en, ar);
-    return AppCard(
-      padding: const EdgeInsets.all(16),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: kInk,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            t('Evening close', 'ختام اليوم'),
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-              color: _ink,
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: kOnInkSoft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: kTeal,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  t('Evening close', 'ختام اليوم'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: kWhite,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: kTealDeep,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  t('REFLECT', 'تأمل'),
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                    color: kTeal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  t('Finished: $finished', 'أنجزت: $finished'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: kTeal,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  t('Slipped: $failed', 'أخفقت: $failed'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: kAmber,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Text(
+              t(
+                "Tomorrow's one thing: ${tomorrowTitle ?? 'Not chosen yet'}",
+                'مهمة الغد: ${tomorrowTitle ?? 'لم أخترها بعد'}',
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: kWhite,
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(t('Finished: $finished', 'أنجزت: $finished')),
-          Text(t('Slipped: $failed', 'أخفقت: $failed')),
-          Text(
-            t(
-              "Tomorrow's one thing: ${tomorrowTitle ?? 'Not chosen yet'}",
-              'مهمة الغد: ${tomorrowTitle ?? 'لم أخترها بعد'}',
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
+            height: 50,
             child: FilledButton.icon(
               onPressed: onCoach,
+              style: FilledButton.styleFrom(
+                backgroundColor: kTeal,
+                foregroundColor: kInk,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               icon: const Icon(Icons.auto_awesome_rounded, size: 18),
               label: Text(t('Analyze with Milos', 'حلل يومك مع ميلوس')),
             ),
