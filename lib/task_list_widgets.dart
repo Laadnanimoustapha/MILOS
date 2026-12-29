@@ -235,17 +235,17 @@ class TaskTile extends StatelessWidget {
               '–${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(task.remindUntil))}${_repeatLabel(task)}';
 
     return Material(
-      color: kPaper,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      color: kWhite,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            borderRadius: BorderRadius.circular(AppRadius.xl),
             border: Border.all(
               color: isFocusNext ? _teal.withValues(alpha: 0.7) : kBorder,
               width: isFocusNext ? 1.5 : 1,
@@ -256,17 +256,27 @@ class TaskTile extends StatelessWidget {
               if (isFocusNext)
                 Container(
                   width: 4,
-                  height: 38,
+                  height: 44,
                   margin: const EdgeInsetsDirectional.only(end: 10),
                   decoration: const BoxDecoration(
                     color: kTeal,
                     borderRadius: BorderRadius.all(Radius.circular(999)),
                   ),
                 ),
-              AnimatedDoneCheckbox(
-                value: task.done,
-                onChanged: onChanged,
-                color: _teal,
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: task.done ? kTealSoft : kPaper,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: AnimatedDoneCheckbox(
+                    value: task.done,
+                    onChanged: onChanged,
+                    color: _teal,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -278,8 +288,8 @@ class TaskTile extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -.2,
                         color: task.done ? _muted : _ink,
                         decoration: task.done
@@ -302,47 +312,69 @@ class TaskTile extends StatelessWidget {
                                 Radius.circular(999),
                               ),
                             ),
-                            child: Text(
-                              '📚 ${_localized(arabic, "Skill: ", "مهارة: ")}${task.skillProgress}%',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: _teal,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.school_outlined,
+                                  size: 12,
+                                  color: kTealInk,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${_localized(arabic, "Skill: ", "مهارة: ")}${task.skillProgress}%',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: kTealInk,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     ],
-                    const SizedBox(height: 7),
+                    const SizedBox(height: 9),
                     Row(
                       children: [
-                        Text(
-                          _localized(
-                            arabic,
-                            importanceLabels[task.importance]!,
-                            switch (task.importance) {
-                              TaskImportance.normal => 'عادية',
-                              TaskImportance.necessary => 'مهمة',
-                              TaskImportance.superNecessary => 'مهمة جداً',
-                            },
-                          ),
-                          style: TextStyle(
-                            fontSize: 9,
-                            letterSpacing: .5,
-                            fontWeight: FontWeight.w700,
-                            color: importanceColors[task.importance]!,
-                          ),
-                        ),
                         Container(
-                          width: 3,
-                          height: 3,
-                          margin: const EdgeInsets.symmetric(horizontal: 7),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
-                            color: importanceColors[task.importance]!,
-                            shape: BoxShape.circle,
+                            color: importanceColors[task.importance]!
+                                .withValues(alpha: 0.12),
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(AppRadius.pill),
+                            ),
+                          ),
+                          child: Text(
+                            _localized(
+                              arabic,
+                              importanceLabels[task.importance]!,
+                              switch (task.importance) {
+                                TaskImportance.normal => 'عادية',
+                                TaskImportance.necessary => 'مهمة',
+                                TaskImportance.superNecessary => 'مهمة جداً',
+                              },
+                            ),
+                            style: TextStyle(
+                              fontSize: 9,
+                              letterSpacing: .5,
+                              fontWeight: FontWeight.w700,
+                              color: importanceColors[task.importance]!,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 12,
+                          color: _muted,
+                        ),
+                        const SizedBox(width: 4),
                         Expanded(
                           child: Text(
                             reminderTime,
@@ -491,7 +523,7 @@ class DateSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: showDivider ? 18.0 : 4.0, bottom: 9.0),
+    padding: EdgeInsets.only(top: showDivider ? 20.0 : 8.0, bottom: 12.0),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -505,8 +537,8 @@ class DateSectionHeader extends StatelessWidget {
             Text(
               title,
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
                 letterSpacing: -.1,
                 color: accentColor ?? _ink,
               ),
