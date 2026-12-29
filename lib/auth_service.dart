@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -216,14 +214,6 @@ class ApiClient {
     List<String> memories = const [],
     List<Map<String, dynamic>>? existingTasks,
   }) async* {
-    if (kIsWeb) {
-      yield StreamEvent(
-        type: 'error',
-        content: 'Backend sync requires mobile or desktop.',
-      );
-      return;
-    }
-
     final token = (await AuthStore.loadSession()).token;
     if (token == null || token.isEmpty) {
       yield StreamEvent(type: 'error', content: 'Not signed in.');
@@ -277,7 +267,7 @@ class ApiClient {
           }
         }
       }
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       yield StreamEvent(
         type: 'error',
         content: 'Connection error: ${e.message}',
@@ -298,10 +288,6 @@ class ApiClient {
     bool requireAuth = true,
     int timeoutSeconds = 15,
   }) async {
-    if (kIsWeb) {
-      throw const ApiException('Backend sync requires mobile or desktop.');
-    }
-
     String? token;
     if (requireAuth) {
       token = (await AuthStore.loadSession()).token;
@@ -312,24 +298,24 @@ class ApiClient {
 
     final baseUrl = await AuthStore.loadServerUrl();
     final uri = Uri.parse('$baseUrl$path');
-    final client = HttpClient()
-      ..connectionTimeout = Duration(seconds: timeoutSeconds);
+    final request = http.Request(method, uri);
+    request.headers['Accept'] = 'application/json';
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    final client = http.Client();
 
     try {
-      final req = await client.openUrl(method, uri);
-      req.headers.contentType = ContentType.json;
-      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (token != null) {
-        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      }
-      if (body != null) {
-        final bytes = utf8.encode(jsonEncode(body));
-        req.contentLength = bytes.length;
-        req.add(bytes);
-      }
-
-      final res = await req.close().timeout(Duration(seconds: timeoutSeconds));
-      final raw = await res.transform(utf8.decoder).join();
+      final res = await client
+          .send(request)
+          .timeout(Duration(seconds: timeoutSeconds));
+      final raw = await res.stream.bytesToString().timeout(
+        Duration(seconds: timeoutSeconds),
+      );
 
       if (res.statusCode < 200 || res.statusCode >= 300) {
         throw ApiException(
@@ -340,7 +326,7 @@ class ApiClient {
       if (raw.trim().isEmpty) return {};
       final decoded = jsonDecode(raw);
       return decoded is Map<String, dynamic> ? decoded : {'data': decoded};
-    } on SocketException catch (e) {
+    } on http.ClientException catch (e) {
       throw ApiException('Connection error: ${e.message}');
     } on TimeoutException {
       throw const ApiException('Server request timed out.');
