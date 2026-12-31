@@ -1377,7 +1377,7 @@ class _HomeTasksHeader extends StatelessWidget {
           foregroundColor: _muted,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinks,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w700,
